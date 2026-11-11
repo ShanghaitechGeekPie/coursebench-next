@@ -27,6 +27,7 @@ const sortOptions: { label: string; value: SortKey }[] = [
   { label: "综合评分", value: "score" },
   { label: "评价总数", value: "count" },
   { label: "学分", value: "credit" },
+  { label: "最新上架", value: "newest" },
 ];
 
 export default function SortBar({

@@ -7,7 +7,7 @@ export interface ApiResponse<T> {
 
 export type SortOrder = "asc" | "desc";
 
-export type SortKey = "score" | "count" | "credit";
+export type SortKey = "score" | "count" | "credit" | "newest";
 
 /** Backend comment field names for sorting */
 export type CommentSortKey = "post_time" | "update_time" | "like";

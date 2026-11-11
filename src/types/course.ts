@@ -22,6 +22,8 @@ export interface Course {
   credit: number;
   score: number[]; // [quality, workload, difficulty, distribution] — averaged
   comment_num: number;
+  /** ISO 8601 time the course was first imported into the database */
+  created_at: string;
 }
 
 /** Course detail from /v1/course/:id */

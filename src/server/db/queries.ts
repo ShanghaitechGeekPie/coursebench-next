@@ -157,6 +157,7 @@ export interface CourseListItem {
   score: number[];
   credit: number;
   comment_num: number;
+  created_at: string;
 }
 
 export async function getAllCourses(): Promise<CourseListItem[]> {
@@ -173,6 +174,7 @@ export async function getAllCourses(): Promise<CourseListItem[]> {
     score: computeAverageScores(c.scores, c.commentCount ?? 0),
     credit: c.credit ?? 0,
     comment_num: c.commentCount ?? 0,
+    created_at: c.createdAt.toISOString(),
   }));
 }
 
@@ -232,6 +234,7 @@ export async function getCourseDetail(courseId: number) {
     credit: course.credit ?? 0,
     score: computeAverageScores(course.scores, course.commentCount ?? 0),
     comment_num: course.commentCount ?? 0,
+    created_at: course.createdAt.toISOString(),
     groups: groupsData,
   };
 }
@@ -275,6 +278,7 @@ export async function getTeacherDetail(teacherId: number) {
       score: computeAverageScores(c.scores, c.commentCount ?? 0),
       credit: c.credit ?? 0,
       comment_num: c.commentCount ?? 0,
+      created_at: c.createdAt.toISOString(),
     }));
   }
 

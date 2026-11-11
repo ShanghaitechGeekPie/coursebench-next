@@ -68,6 +68,10 @@ function courseComparator(key: SortKey, order: SortOrder) {
         va = a.credit;
         vb = b.credit;
         break;
+      case "newest":
+        va = Date.parse(a.created_at);
+        vb = Date.parse(b.created_at);
+        break;
       default:
         va = averageScore(a.score);
         vb = averageScore(b.score);
@@ -147,8 +151,9 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
     // Sort
     result.sort(courseComparator(sortKey, order));
 
-    // Data insufficiency filter
-    if (!includeDataInsufficient) {
+    // Data insufficiency filter. Newly added courses have no comments yet, so
+    // deferring them would defeat the "newest first" view.
+    if (!includeDataInsufficient && sortKey !== "newest") {
       result.sort((a, b) => {
         const aInsufficient = a.comment_num < ENOUGH_DATA_THRESHOLD;
         const bInsufficient = b.comment_num < ENOUGH_DATA_THRESHOLD;
