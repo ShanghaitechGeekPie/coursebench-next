@@ -1,11 +1,25 @@
 import { NextResponse } from "next/server";
 import { AppError } from "./errors";
 
-export function okResponse(data: unknown = null) {
-  return NextResponse.json({ error: false, data });
+export const PRIVATE_AUTH_HEADERS: Record<string, string> = {
+  "Cache-Control": "private, no-store",
+  Vary: "Authorization, Cookie",
+};
+
+export function okResponse(data: unknown = null, init?: ResponseInit) {
+  return NextResponse.json({ error: false, data }, init);
+}
+
+export function okPrivateResponse(data: unknown = null) {
+  return NextResponse.json(
+    { error: false, data },
+    { headers: PRIVATE_AUTH_HEADERS },
+  );
 }
 
 export function errorResponse(err: AppError) {
+  const headers =
+    err.statusCode === 401 || err.statusCode === 403 ? PRIVATE_AUTH_HEADERS : undefined;
   return NextResponse.json(
     {
       error: true,
@@ -14,7 +28,7 @@ export function errorResponse(err: AppError) {
       timestamp: new Date().toISOString(),
       full_msg: err.message,
     },
-    { status: err.statusCode },
+    { status: err.statusCode, headers },
   );
 }
 

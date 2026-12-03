@@ -59,3 +59,9 @@ export const PermissionDenied = () => new AppError("PermissionDenied", "31", 403
 export const UnCaughtError = () => new AppError("UnCaughtError", "32", 500, "服务器内部错误");
 export const FailedToGetRedisLock = () => new AppError("FailedToGetRedisLock", "33", 500, "服务器繁忙");
 export const SMTPError = () => new AppError("SMTPError", "34", 500, "邮件发送失败");
+export const AccountNotLinked = () =>
+  new AppError("AccountNotLinked", "35", 403, "请先创建或绑定 CourseBench 账号");
+export const BearerUnauthorized = () =>
+  new AppError("BearerUnauthorized", "36", 401, "Bearer 登录凭据无效或已过期");
+export const IdentityProviderUnavailable = () =>
+  new AppError("IdentityProviderUnavailable", "37", 503, "统一身份认证服务暂不可用");

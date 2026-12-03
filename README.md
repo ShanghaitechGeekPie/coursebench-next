@@ -88,6 +88,9 @@ pnpm dev
 | `CASDOOR_CLIENT_SECRET` | OAuth Client Secret | - |
 | `CASDOOR_REDIRECT_URI` | OAuth 回调 URL | 自动拼接 `{SERVER_URL}/v1/user/casdoor/callback` |
 | `CASDOOR_FRONTEND_URL` | OAuth 完成后的前端跳转地址 | - |
+| `CASDOOR_ALLOWED_AUDIENCES` | 允许的 Bearer JWT `aud` 列表 (逗号分隔，自动包含 `CASDOOR_CLIENT_ID`) | - |
+| `CASDOOR_ALLOWED_ISSUERS` | 额外允许的 Casdoor Issuer 列表 (逗号分隔，默认使用 `CASDOOR_ENDPOINT`) | - |
+| `CASDOOR_JWKS_URL` | 覆盖 Casdoor JWKS 公钥端点 URL | `{CASDOOR_ENDPOINT}/.well-known/jwks` |
 
 ### 可选 (Optional)
 
@@ -412,7 +415,9 @@ frontend-next/
 │   │   │   ├── queries.ts            # 共享查询逻辑
 │   │   │   └── soft-delete.ts        # 软删除辅助
 │   │   ├── auth/
-│   │   │   ├── session.ts            # iron-session 会话管理
+│   │   │   ├── session.ts            # iron-session 与 Casdoor Bearer 鉴权
+│   │   │   ├── bearer.ts             # Casdoor RS256 JWKS Bearer 验签
+│   │   │   ├── casdoor-user.ts       # Casdoor 用户查找/关联/创建
 │   │   │   ├── password.ts           # bcryptjs 密码哈希
 │   │   │   └── casdoor.ts            # Casdoor OAuth 流程
 │   │   ├── captcha/index.ts           # Cloudflare Turnstile 验证
@@ -458,6 +463,7 @@ frontend-next/
 | GET | `/v1/user/casdoor/login` | Casdoor SSO 登录 | - |
 | GET | `/v1/user/casdoor/bind` | 绑定 Casdoor | Session |
 | GET | `/v1/user/casdoor/callback` | OAuth 回调 | - |
+| POST | `/v1/user/casdoor/ensure` | 验证 Casdoor Bearer Token 并关联/创建账号 | Bearer |
 | POST | `/v1/user/casdoor/unbind` | 解绑 Casdoor | Session |
 | GET | `/v1/course/all` | 课程列表 | - |
 | GET | `/v1/course/:id` | 课程详情 | - |
