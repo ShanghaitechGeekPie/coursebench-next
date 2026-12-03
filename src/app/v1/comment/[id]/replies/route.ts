@@ -1,4 +1,4 @@
-import { handleRoute, okResponse } from "@/server/response";
+import { handleRoute, okPrivateResponse } from "@/server/response";
 import { getUserId } from "@/server/auth/session";
 import { buildReplyResponse } from "@/server/db/queries";
 import { db } from "@/server/db";
@@ -45,7 +45,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 
     const replyData = await Promise.all(rows.map((r) => buildReplyResponse(r, viewerId)));
 
-    return okResponse({
+    return okPrivateResponse({
       total_count: totalCount,
       filtered_count: rows.length,
       replies: replyData,

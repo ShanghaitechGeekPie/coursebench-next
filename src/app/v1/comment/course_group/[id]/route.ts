@@ -1,4 +1,4 @@
-import { handleRoute, okResponse } from "@/server/response";
+import { handleRoute, okPrivateResponse } from "@/server/response";
 import { getUserId } from "@/server/auth/session";
 import { getCommentsByCourseGroup } from "@/server/db/queries";
 
@@ -7,6 +7,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const { id } = await params;
     const viewerId = (await getUserId()) ?? 0;
     const data = await getCommentsByCourseGroup(Number(id), viewerId);
-    return okResponse(data);
+    return okPrivateResponse(data);
   });
 }

@@ -1,9 +1,9 @@
-import { handleRoute, okResponse } from "@/server/response";
+import { handleRoute, okPrivateResponse } from "@/server/response";
 import { getUserId } from "@/server/auth/session";
 
 export async function GET() {
   return handleRoute(async () => {
     const id = await getUserId();
-    return okResponse({ id: id ?? 0 });
+    return okPrivateResponse({ id: id ?? 0 });
   });
 }
