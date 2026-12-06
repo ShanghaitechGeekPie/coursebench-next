@@ -6,3 +6,4 @@ conversation.log
 *.log
 .env
 .env.*
+k8s/local
