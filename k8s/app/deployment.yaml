@@ -19,7 +19,7 @@ spec:
     spec:
       containers:
         - name: app
-          image: reg.geekpie.club/proxy/shanghaitechgeekpie/coursebench-next:latest
+          image: ghcr.io/shanghaitechgeekpie/coursebench-next:162bd2b
           ports:
             - containerPort: 3000
           env:
