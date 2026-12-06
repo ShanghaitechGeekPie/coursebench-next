@@ -27,7 +27,7 @@ import {
   AccessTime,
   Chat,
   ChatBubble,
-  ChatBubbleOutline,
+  ChatBubbleOutlined,
   RateReviewOutlined,
   SchoolOutlined,
   Share,
@@ -192,7 +192,7 @@ export default function CommentCard({ comment }: CommentCardProps) {
                 gap: 0.1,
               }}
             >
-              <Typography fontWeight={800} color="textSecondary">
+              <Typography sx={{ fontWeight: 800 }}  color="textSecondary">
                 {comment.user ? (
                   <ButtonBase
                     component={Link}
@@ -249,7 +249,7 @@ export default function CommentCard({ comment }: CommentCardProps) {
             }}
           >
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-              <Typography variant="h5" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="h5" >
                 <SubtitlesOutlined
                   sx={{ mr: 1, display: "inline-block", mb: 0.5 }}
                 />
@@ -366,7 +366,7 @@ export default function CommentCard({ comment }: CommentCardProps) {
           <Button
             variant="text"
             size="small"
-            startIcon={<ChatBubbleOutline />}
+            startIcon={<ChatBubbleOutlined />}
             onClick={() => setCommentOpen(true)}
             disableElevation
             sx={{ textTransform: "none" }}

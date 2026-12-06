@@ -55,6 +55,17 @@ export default function LoginDialog({
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down("sm"));
 
+  const handleReset = useCallback(() => {
+    setMode("login");
+    setEmail("");
+    setPassword("");
+    setTurnstileToken("");
+    setTurnstileKey((k) => k + 1);
+    setError("");
+    setEmailError("");
+    setPasswordError("");
+  }, []);
+
   const handleLogin = useCallback(async () => {
     const emailErr = validate(email, validators.email);
     const passwordErr = validate(password, validators.password);
@@ -142,17 +153,6 @@ export default function LoginDialog({
     [mode, handleLogin, handleResetPassword],
   );
 
-  const handleReset = useCallback(() => {
-    setMode("login");
-    setEmail("");
-    setPassword("");
-    setTurnstileToken("");
-    setTurnstileKey((k) => k + 1);
-    setError("");
-    setEmailError("");
-    setPasswordError("");
-  }, []);
-
   const handleClose = useCallback(() => {
     handleReset();
     onClose();
@@ -182,7 +182,7 @@ export default function LoginDialog({
       fullScreen={fullScreen}
     >
       <DialogTitle sx={{ display: "flex", flexDirection: "column" }}>
-        <Logo width={100} />
+        <Logo sx={{ width: 100 }}  />
         {mode === "login" ? "登录" : "重置密码"}
       </DialogTitle>
       <DialogContent>
@@ -203,7 +203,7 @@ export default function LoginDialog({
             }}
           >
             <EmailIcon sx={{ fontSize: 64 }} color="info" />
-            <Typography variant="body1" textAlign="center">
+            <Typography sx={{ textAlign: "center" }} variant="body1" >
               重置密码的邮件已发送至您的邮箱，请点击其中的链接以重置您的密码
             </Typography>
           </Box>

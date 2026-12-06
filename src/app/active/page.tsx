@@ -28,6 +28,7 @@ function ActiveContent() {
     const code = searchParams.get("code");
 
     if (!id || !code) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot validation of URL params on mount
       setStatus("error");
       setErrorMsg("链接参数无效");
       return;
@@ -69,7 +70,7 @@ function ActiveContent() {
           {status === "success" && (
             <>
               <CheckCircleIcon color="success" sx={{ fontSize: 64, mb: 2 }} />
-              <Typography variant="h6" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="h6" >
                 电子邮箱验证成功！
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
@@ -80,7 +81,7 @@ function ActiveContent() {
           {status === "error" && (
             <>
               <ErrorIcon color="error" sx={{ fontSize: 64, mb: 2 }} />
-              <Typography variant="h6" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="h6" >
                 验证失败
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

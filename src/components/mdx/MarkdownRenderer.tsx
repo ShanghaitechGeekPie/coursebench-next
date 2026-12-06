@@ -50,21 +50,21 @@ export default function MarkdownRenderer({
       </Typography>
     ),
     h3: ({ children }) => (
-      <Typography
+      <Typography sx={{ fontWeight: 600 }}
         variant="subtitle1"
         component="h3"
         gutterBottom
-        fontWeight={600}
+        
       >
         {children}
       </Typography>
     ),
     h4: ({ children }) => (
-      <Typography
+      <Typography sx={{ fontWeight: 600 }}
         variant="subtitle2"
         component="h4"
         gutterBottom
-        fontWeight={600}
+        
       >
         {children}
       </Typography>

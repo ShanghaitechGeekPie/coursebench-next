@@ -79,7 +79,7 @@ export default function TeacherDetailClient({
 
             <Card sx={{ mt: 2 }}>
               <CardContent>
-                <Typography variant="subtitle2" fontWeight={600} gutterBottom>
+                <Typography sx={{ fontWeight: 600 }} variant="subtitle2"  gutterBottom>
                   开课统计 ({courses.length})
                 </Typography>
                 <FormGroup>

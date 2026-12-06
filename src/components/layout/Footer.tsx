@@ -26,8 +26,8 @@ export default function Footer() {
           variant="caption"
           color="text.secondary"
           align="center"
-          display="block"
-          sx={{ mt: 0.5 }}
+          
+          sx={{ display: "block", mt: 0.5 }}
         >
           CourseBench NEXT by Project Course
         </Typography>

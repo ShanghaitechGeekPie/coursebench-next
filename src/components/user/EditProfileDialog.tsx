@@ -85,24 +85,24 @@ export default function EditProfileDialog({
           <DialogContent dividers sx={{ py: 3 }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
               {/* Nickname */}
-              <TextField
+              <TextField slotProps={{ htmlInput: { maxLength: 50 } }}
                 fullWidth
                 label="用户名"
                 value={formData.nickname}
                 onChange={(e) => updateFormData({ nickname: e.target.value })}
                 disabled={isLoading}
                 required
-                inputProps={{ maxLength: 50 }}
+                
               />
 
               {/* Realname */}
-              <TextField
+              <TextField slotProps={{ htmlInput: { maxLength: 50 } }}
                 fullWidth
                 label="真实姓名"
                 value={formData.realname}
                 onChange={(e) => updateFormData({ realname: e.target.value })}
                 disabled={isLoading}
-                inputProps={{ maxLength: 50 }}
+                
               />
 
               {/* Year */}
@@ -196,19 +196,7 @@ export default function EditProfileDialog({
           <DialogContent dividers sx={{ py: 3 }}>
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2.5 }}>
               {/* Old Password */}
-              <TextField
-                fullWidth
-                label="旧密码"
-                type={showOldPassword ? "text" : "password"}
-                value={passwordData.oldPassword}
-                onChange={(e) =>
-                  updatePasswordData({ oldPassword: e.target.value })
-                }
-                disabled={isLoading}
-                variant="standard"
-                required
-                autoComplete="current-password"
-                InputProps={{
+              <TextField slotProps={{ input: {
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
@@ -224,24 +212,23 @@ export default function EditProfileDialog({
                       </IconButton>
                     </InputAdornment>
                   ),
-                }}
-              />
-
-              {/* New Password */}
-              <TextField
+                } }}
                 fullWidth
-                label="新密码"
-                type={showNewPassword ? "text" : "password"}
-                value={passwordData.newPassword}
+                label="旧密码"
+                type={showOldPassword ? "text" : "password"}
+                value={passwordData.oldPassword}
                 onChange={(e) =>
-                  updatePasswordData({ newPassword: e.target.value })
+                  updatePasswordData({ oldPassword: e.target.value })
                 }
                 disabled={isLoading}
                 variant="standard"
                 required
-                autoComplete="new-password"
-                helperText="密码长度至少8个字符，需包含大小写字母和数字"
-                InputProps={{
+                autoComplete="current-password"
+                
+              />
+
+              {/* New Password */}
+              <TextField slotProps={{ input: {
                   endAdornment: (
                     <InputAdornment position="end">
                       <IconButton
@@ -257,7 +244,20 @@ export default function EditProfileDialog({
                       </IconButton>
                     </InputAdornment>
                   ),
-                }}
+                } }}
+                fullWidth
+                label="新密码"
+                type={showNewPassword ? "text" : "password"}
+                value={passwordData.newPassword}
+                onChange={(e) =>
+                  updatePasswordData({ newPassword: e.target.value })
+                }
+                disabled={isLoading}
+                variant="standard"
+                required
+                autoComplete="new-password"
+                helperText="密码长度至少8个字符，需包含大小写字母和数字"
+                
               />
 
               {step === 1 && (

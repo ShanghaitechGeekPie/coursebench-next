@@ -40,7 +40,7 @@ export default function RankingClient({ initialList }: RankingClientProps) {
 
   return (
     <Container maxWidth="sm" sx={{ py: 4 }}>
-      <Typography variant="h5" fontWeight={700} gutterBottom>
+      <Typography sx={{ fontWeight: 700 }} variant="h5"  gutterBottom>
         赏金排名
       </Typography>
 

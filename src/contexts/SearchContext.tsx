@@ -17,6 +17,7 @@ interface SearchState {
 // ── Actions ──
 type SearchAction =
   | { type: "SET_KEYS"; payload: string }
+  | { type: "SET_REGEXP"; payload: boolean }
   | { type: "TOGGLE_REGEXP" }
   | { type: "CLEAR" };
 
@@ -24,6 +25,8 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
   switch (action.type) {
     case "SET_KEYS":
       return { ...state, keys: action.payload };
+    case "SET_REGEXP":
+      return { ...state, isRegexp: action.payload };
     case "TOGGLE_REGEXP":
       return { ...state, isRegexp: !state.isRegexp };
     case "CLEAR":

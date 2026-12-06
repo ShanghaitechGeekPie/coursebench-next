@@ -108,6 +108,24 @@ export default function RegisterDialog({
     setActiveStep(3);
   }, [nickname]);
 
+  const handleReset = useCallback(() => {
+    setActiveStep(0);
+    setEmail("");
+    setNickname("");
+    setGrade(0);
+    setYear(0);
+    setPassword("");
+    setConfirmPassword("");
+    setInvitationCode("");
+    setTurnstileToken("");
+    setTurnstileKey((k) => k + 1);
+    setAcceptTerms(false);
+    setError("");
+    setEmailError("");
+    setNicknameError("");
+    setPasswordError("");
+  }, []);
+
   // Step 3 → register
   const handleRegister = useCallback(async () => {
     if (!turnstileToken || !acceptTerms) return;
@@ -147,24 +165,6 @@ export default function RegisterDialog({
     onClose,
   ]);
 
-  const handleReset = useCallback(() => {
-    setActiveStep(0);
-    setEmail("");
-    setNickname("");
-    setGrade(0);
-    setYear(0);
-    setPassword("");
-    setConfirmPassword("");
-    setInvitationCode("");
-    setTurnstileToken("");
-    setTurnstileKey((k) => k + 1);
-    setAcceptTerms(false);
-    setError("");
-    setEmailError("");
-    setNicknameError("");
-    setPasswordError("");
-  }, []);
-
   const handleClose = useCallback(() => {
     handleReset();
     onClose();
@@ -179,7 +179,7 @@ export default function RegisterDialog({
       fullScreen={fullScreen}
     >
       <DialogTitle sx={{ display: "flex", flexDirection: "column" }}>
-        <Logo width={100} />
+        <Logo sx={{ width: 100 }}  />
         注册
       </DialogTitle>
       <DialogContent>

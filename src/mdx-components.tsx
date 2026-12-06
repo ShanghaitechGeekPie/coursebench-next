@@ -25,7 +25,7 @@ export function useMDXComponents(components: MDXComponents): MDXComponents {
       </Typography>
     ),
     p: ({ children }) => (
-      <Typography variant="body1" paragraph>
+      <Typography sx={{ mb: 2 }} variant="body1" >
         {children}
       </Typography>
     ),

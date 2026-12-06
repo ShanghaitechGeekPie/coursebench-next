@@ -116,7 +116,7 @@ export default function UserDetailClient({
               gap: 1,
             }}
           >
-            <Typography variant="subtitle1" fontWeight={600}>
+            <Typography sx={{ fontWeight: 600 }} variant="subtitle1" >
               评价 ({comments.length})
             </Typography>
             <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>

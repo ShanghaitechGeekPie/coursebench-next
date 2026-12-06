@@ -292,7 +292,7 @@ export default function ReplyDialog({
                     <UserAvatar userProfile={reply.is_anonymous ? null : reply.user} size={30} />
                     <Box sx={{ flex: 1, minWidth: 0 }}>
                       {/* Name + reply target */}
-                      <Typography variant="caption" fontWeight="bold">
+                      <Typography sx={{ fontWeight: "bold" }} variant="caption" >
                         {getUserDisplayName(reply.user, reply.is_anonymous)}
                         {reply.reply_to && (
                           <Typography

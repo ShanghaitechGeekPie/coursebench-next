@@ -61,9 +61,9 @@ export default function CourseCard({ course }: CourseCardProps) {
         <CardContent>
           <Typography
             variant="h6"
-            fontWeight={800}
+            
             component="div"
-            sx={{ mb: 1.2 }}
+            sx={{ fontWeight: 800, mb: 1.2 }}
             noWrap
           >
             {course.name}
@@ -85,9 +85,9 @@ export default function CourseCard({ course }: CourseCardProps) {
                   key={i}
                   sx={{ display: "flex", alignItems: "first baseline", gap: 1 }}
                 >
-                  <Typography
+                  <Typography sx={{ fontWeight: 600 }}
                     variant="caption"
-                    fontWeight={600}
+                    
                     color="text.secondary"
                   >
                     {judgeItems[i]}
@@ -131,9 +131,9 @@ export default function CourseCard({ course }: CourseCardProps) {
               }}
             >
               <Typography
-                fontSize={25}
-                fontWeight={700}
-                sx={{ color: scoreColor, lineHeight: 1 }}
+                
+                
+                sx={{ fontSize: 25, fontWeight: 700, color: scoreColor, lineHeight: 1 }}
               >
                 {course.comment_num >= ENOUGH_DATA_THRESHOLD
                   ? score.toFixed(1)

@@ -44,7 +44,7 @@ function ReplyCard({
       <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
         <UserAvatar userProfile={reply.is_anonymous ? null : reply.user} size={28} />
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="caption" fontWeight="bold">
+          <Typography sx={{ fontWeight: "bold" }} variant="caption" >
             {getUserDisplayName(reply.user, reply.is_anonymous)}
             {reply.reply_to && (
               <Typography

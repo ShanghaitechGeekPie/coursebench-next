@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useEffect, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
@@ -9,7 +10,7 @@ import Box from "@mui/material/Box";
 import useSWR from "swr";
 
 import { fetcher } from "@/lib/fetcher";
-import { useSearch } from "@/contexts/SearchContext";
+import { useSearch, useSearchDispatch } from "@/contexts/SearchContext";
 import {
   useCourseFilter,
   useCourseFilterDispatch,
@@ -80,24 +81,55 @@ function courseComparator(key: SortKey, order: SortOrder) {
   };
 }
 
-interface HomeClientProps {
+interface CoursesClientProps {
   initialCourses: Course[];
 }
 
-export default function HomeClient({ initialCourses }: HomeClientProps) {
+export default function CoursesClient({ initialCourses }: CoursesClientProps) {
   const { data } = useSWR<ApiResponse<Course[]>>(
     "/v1/course/all",
     fetcher,
     { fallbackData: { error: false, data: initialCourses } },
   );
   const { keys, isRegexp } = useSearch();
+  const searchDispatch = useSearchDispatch();
   const { page, selected, sortKey, order, includeDataInsufficient } =
     useCourseFilter();
   const dispatch = useCourseFilterDispatch();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
   const [collapsed, setCollapsed] = useState<boolean>(true);
 
   const courses = data?.data ?? [];
+
+  // Hydrate search state from the URL once, so /courses?q=... is shareable.
+  const hydratedRef = useRef(false);
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    const q = searchParams.get("q");
+    if (q) searchDispatch({ type: "SET_KEYS", payload: q });
+    if (searchParams.get("re") === "1") {
+      searchDispatch({ type: "SET_REGEXP", payload: true });
+    }
+  }, [searchParams, searchDispatch]);
+
+  // Keep the URL in sync with the search box without blocking typing.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const params = new URLSearchParams();
+      if (keys.trim()) params.set("q", keys.trim());
+      if (isRegexp) params.set("re", "1");
+      const qs = params.toString();
+      window.history.replaceState(
+        null,
+        "",
+        `${pathname}${qs ? `?${qs}` : ""}`,
+      );
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [keys, isRegexp, pathname]);
 
   // Reset page to 1 when search input changes (skip initial mount)
   const prevSearchRef = useRef({ keys, isRegexp });

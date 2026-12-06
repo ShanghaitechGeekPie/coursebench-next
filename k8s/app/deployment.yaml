@@ -22,6 +22,11 @@ spec:
           image: reg.geekpie.club/proxy/shanghaitechgeekpie/coursebench-next:latest
           ports:
             - containerPort: 3000
+          env:
+            - name: CASDOOR_ALLOWED_AUDIENCES
+              value: "833e27462c104f1f3406"
+            - name: CASDOOR_ENDPOINT
+              value: "https://auth.geekpie.club"
           envFrom:
             - secretRef:
                 name: coursebench-secrets

@@ -23,6 +23,7 @@ export interface CommentCourse {
   name: string;
   code: string;
   institute: string;
+  created_at: string;
 }
 
 /** Group reference inside a comment */

@@ -97,6 +97,7 @@ export default function CommentEditor({
 
   // Reset form when switching between edit targets
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- resync the form when the edit target changes
     setTitle(existingComment?.title ?? "");
     setContent(existingComment?.content ?? "");
     setScores(existingComment?.score ?? [3, 3, 3, 3]);

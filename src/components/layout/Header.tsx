@@ -51,8 +51,8 @@ import React from "react";
 import { ArrowUpward, Feedback } from "@mui/icons-material";
 
 const navLinks = [
-  { label: "全部课程", href: "/" },
-  { label: "最近评价", href: "/recent" },
+  { label: "漫游", href: "/" },
+  { label: "搜索课程", href: "/courses" },
   // { label: "赏金排名", href: "/ranking" },
   { label: "关于我们", href: "/about" },
 ] as const;
@@ -159,7 +159,7 @@ export default function Header() {
 
             {/* Logo */}
             <Link href="/" className="no-underline flex items-center mr-4">
-              <Logo width={130} />
+              <Logo sx={{ width: 130 }}  />
             </Link>
 
             {/* Desktop nav links */}
@@ -333,19 +333,10 @@ export default function Header() {
             )}
           </Toolbar>
 
-          <Collapse in={pathname === "/"}>
+          <Collapse in={pathname === "/courses"}>
             <Box className="flex w-full justify-center items-center mb-2 px-5">
-              {/* Search bar (desktop only on home page) */}
-              <TextField
-                size="small"
-                placeholder={
-                  isRegexp ? "输入正则表达式" : "搜索课程，空格分隔关键词"
-                }
-                value={keys}
-                onChange={(e) =>
-                  searchDispatch({ type: "SET_KEYS", payload: e.target.value })
-                }
-                InputProps={{
+              {/* Search bar lives on the search page only */}
+              <TextField slotProps={{ input: {
                   startAdornment: (
                     <InputAdornment position="start">
                       <SearchIcon fontSize="small" />
@@ -368,7 +359,16 @@ export default function Header() {
                       </Tooltip>
                     </InputAdornment>
                   ),
-                }}
+                } }}
+                size="small"
+                placeholder={
+                  isRegexp ? "输入正则表达式" : "搜索课程，空格分隔关键词"
+                }
+                value={keys}
+                onChange={(e) =>
+                  searchDispatch({ type: "SET_KEYS", payload: e.target.value })
+                }
+                
                 className="w-full max-w-2xl"
               />
             </Box>

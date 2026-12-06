@@ -100,8 +100,8 @@ export default function CommentDialog({
                   {/* Title */}
                   <Typography
                     variant="subtitle1"
-                    fontWeight={600}
-                    sx={{ "&:hover": { textDecoration: "underline" } }}
+                    
+                    sx={{ fontWeight: 600, "&:hover": { textDecoration: "underline" } }}
                   >
                     {comment.title || "无标题"}
                   </Typography>

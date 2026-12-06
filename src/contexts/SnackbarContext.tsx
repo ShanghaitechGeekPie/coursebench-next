@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import Snackbar from "@mui/material/Snackbar";
+import Snackbar, { type SnackbarCloseReason } from "@mui/material/Snackbar";
 import Alert, { type AlertColor } from "@mui/material/Alert";
 
 // ── Types ──
@@ -38,7 +38,7 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
   );
 
   const handleClose = useCallback(
-    (_event?: React.SyntheticEvent | Event, reason?: string) => {
+    (_event: Event | React.SyntheticEvent | null, reason?: SnackbarCloseReason) => {
       if (reason === "clickaway") return;
       setOpen(false);
     },

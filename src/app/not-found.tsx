@@ -21,7 +21,7 @@ export default function NotFound() {
       <SentimentDissatisfiedIcon
         sx={{ fontSize: 80, color: "text.secondary", mb: 2 }}
       />
-      <Typography variant="h3" fontWeight={800} gutterBottom>
+      <Typography sx={{ fontWeight: 800 }} variant="h3"  gutterBottom>
         404
       </Typography>
       <Typography variant="h6" color="text.secondary" gutterBottom>

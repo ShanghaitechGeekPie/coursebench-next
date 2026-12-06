@@ -45,7 +45,7 @@ export default function TeacherCourseCard({ course }: TeacherCourseCardProps) {
             }}
           >
             <Box>
-              <Typography variant="subtitle1" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="subtitle1" >
                 {course.name}
               </Typography>
               <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
@@ -79,9 +79,9 @@ export default function TeacherCourseCard({ course }: TeacherCourseCardProps) {
                     rowGap: 0,
                   }}
                 >
-                  <Typography
+                  <Typography sx={{ fontWeight: 600 }}
                     variant="caption"
-                    fontWeight={600}
+                    
                     color="text.secondary"
                   >
                     {judgeItems[i]}

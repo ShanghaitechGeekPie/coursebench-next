@@ -28,7 +28,7 @@ export default function ReplyChainTree({
             <Box sx={{ display: "flex", alignItems: "flex-start", gap: 1 }}>
               <UserAvatar userProfile={node.reply.is_anonymous ? null : node.reply.user} size={28} />
               <Box sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="caption" fontWeight="bold">
+                <Typography sx={{ fontWeight: "bold" }} variant="caption" >
                   {getUserDisplayName(node.reply.user, node.reply.is_anonymous)}
                   {node.reply.reply_to && (
                     <Typography

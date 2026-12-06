@@ -14,7 +14,7 @@ import { Badge, Button, ButtonBase, CardActions, CardMedia, Stack } from "@mui/m
 import { semesterToReadable, timeAgo } from "@/utils/formatTime";
 import {
   AccessTime,
-  InfoOutline,
+  InfoOutlined,
   RateReviewOutlined,
   SchoolOutlined,
   SubtitlesOutlined,
@@ -90,7 +90,7 @@ export default function UserCommentCard({ comment }: UserCommentCardProps) {
                     flexWrap: "wrap",
                   }}
                 >
-                  <Typography fontWeight={800} color="textSecondary">
+                  <Typography sx={{ fontWeight: 800 }}  color="textSecondary">
                     {comment.course.name}
                   </Typography>
                   <Chip
@@ -149,7 +149,7 @@ export default function UserCommentCard({ comment }: UserCommentCardProps) {
           }}
         >
           <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography variant="h5" fontWeight={600}>
+            <Typography sx={{ fontWeight: 600 }} variant="h5" >
               <SubtitlesOutlined
                 sx={{ mr: 1, display: "inline-block", mb: 0.5 }}
               />

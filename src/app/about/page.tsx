@@ -68,8 +68,8 @@ export default function AboutPage() {
       <Box sx={{ textAlign: "center", mb: 6 }}>
         <Typography
           variant="h3"
-          fontWeight={800}
-          sx={{ fontStyle: "italic", mb: 1 }}
+          
+          sx={{ fontWeight: 800, fontStyle: "italic", mb: 1 }}
         >
           To be the best bench.
         </Typography>
@@ -86,7 +86,7 @@ export default function AboutPage() {
               sx={{ textAlign: "center", height: "100%" }}
             >
               {f.icon}
-              <Typography variant="subtitle1" fontWeight={700} sx={{ mt: 1 }}>
+              <Typography variant="subtitle1"  sx={{ fontWeight: 700, mt: 1 }}>
                 {f.title}
               </Typography>
               <Typography variant="body2" color="text.secondary">
@@ -101,7 +101,7 @@ export default function AboutPage() {
 
       {/* Contributors */}
       <Box>
-        <Typography variant="h5" fontWeight={600} gutterBottom>
+        <Typography sx={{ fontWeight: 600 }} variant="h5"  gutterBottom>
           V2 开发人员
         </Typography>
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mt: 2 }}>
@@ -118,7 +118,7 @@ export default function AboutPage() {
                 {c.name[0]}
               </Avatar>
               <Box>
-                <Typography variant="caption" fontWeight={600} display="block" lineHeight={1.2}>
+                <Typography sx={{ lineHeight: 1.2, fontWeight: 600, display: "block" }} variant="caption"   >
                   {c.role}
                 </Typography>
                 <MuiLink
@@ -141,7 +141,7 @@ export default function AboutPage() {
 
       {/* V1 Contributors */}
       <Box>
-        <Typography variant="h5" fontWeight={600} gutterBottom>
+        <Typography sx={{ fontWeight: 600 }} variant="h5"  gutterBottom>
           V1 开发人员
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -161,7 +161,7 @@ export default function AboutPage() {
                 {c.name[0]}
               </Avatar>
               <Box>
-                <Typography variant="caption" fontWeight={600} display="block" lineHeight={1.2}>
+                <Typography sx={{ lineHeight: 1.2, fontWeight: 600, display: "block" }} variant="caption"   >
                   {c.role}
                 </Typography>
                 <MuiLink
@@ -184,7 +184,7 @@ export default function AboutPage() {
 
       {/* Sponsors */}
       <Box>
-        <Typography variant="h5" fontWeight={600} gutterBottom>
+        <Typography sx={{ fontWeight: 600 }} variant="h5"  gutterBottom>
           友情赞助
         </Typography>
 
@@ -204,7 +204,7 @@ export default function AboutPage() {
                   {s.name[0]}
                 </Avatar>
                 <Box>
-                  <Typography variant="caption" fontWeight={600} display="block" lineHeight={1.2}>
+                  <Typography sx={{ lineHeight: 1.2, fontWeight: 600, display: "block" }} variant="caption"   >
                     {s.role}
                   </Typography>
                   <MuiLink
@@ -280,7 +280,7 @@ export default function AboutPage() {
 
       {/* Policies */}
       <Box sx={{ textAlign: "center" }}>
-        <Typography variant="h6" fontWeight={600} gutterBottom>
+        <Typography sx={{ fontWeight: 600 }} variant="h6"  gutterBottom>
           用户协议
         </Typography>
         <Box sx={{ display: "flex", justifyContent: "center", gap: 2, mb: 2 }}>

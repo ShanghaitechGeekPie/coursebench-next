@@ -11,7 +11,7 @@ export default async function CommentPolicyPage() {
 
   return (
     <Container maxWidth="md" sx={{ py: 4 }}>
-      <Typography variant="h4" fontWeight={700} gutterBottom>
+      <Typography sx={{ fontWeight: 700 }} variant="h4"  gutterBottom>
         评价规范
       </Typography>
       <article className="prose prose-sm max-w-none">

@@ -125,7 +125,7 @@ export default function CourseDetailCard({
             >
               {/* Name + meta chips */}
               <Box>
-                <Typography variant="h4" fontWeight={700}>
+                <Typography sx={{ fontWeight: 700 }} variant="h4" >
                   {course.name}
                 </Typography>
                 <Typography
@@ -176,7 +176,7 @@ export default function CourseDetailCard({
 
           {/* ─── Right column: ratings ─── */}
           <Grid size={{ xs: 12, md: 5 }}>
-            <Typography variant="subtitle1" fontWeight={700}>
+            <Typography sx={{ fontWeight: 700 }} variant="subtitle1" >
               Ratings &amp; Reviews
             </Typography>
 
@@ -203,8 +203,8 @@ export default function CourseDetailCard({
                     <>
                       <Typography
                         variant="h3"
-                        fontWeight={700}
-                        sx={{ fontFamily: "Arial, serif", color: scoreColor }}
+                        
+                        sx={{ fontWeight: 700, fontFamily: "Arial, serif", color: scoreColor }}
                       >
                         {(score / 1).toFixed(1)}
                       </Typography>
@@ -212,16 +212,16 @@ export default function CourseDetailCard({
                   ) : (
                     <Typography
                       variant="h3"
-                      fontWeight={700}
-                      sx={{ fontFamily: "Arial, serif", color: "#B0B0B0" }}
+                      
+                      sx={{ fontWeight: 700, fontFamily: "Arial, serif", color: "#B0B0B0" }}
                     >
                       -
                     </Typography>
                   )}
                   <Typography
                     variant="h5"
-                    fontWeight={700}
-                    sx={{
+                    
+                    sx={{ fontWeight: 700,
                       ml: 0.5,
                       color: hasEnoughData ? scoreColor : "#B0B0B0",
                     }}
@@ -251,9 +251,9 @@ export default function CourseDetailCard({
                     }}
                   />
                 )}
-                <Typography
+                <Typography sx={{ fontSize: 12 }}
                   variant="body2"
-                  fontSize={12}
+                  
                   color="text.secondary"
                 >
                   {commentCount} 人评分
@@ -344,8 +344,8 @@ export default function CourseDetailCard({
                       >
                         <Typography
                           variant="body2"
-                          fontWeight={700}
-                          sx={{ minWidth: 57 }}
+                          
+                          sx={{ fontWeight: 700, minWidth: 57 }}
                         >
                           {label}
                         </Typography>

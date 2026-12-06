@@ -19,6 +19,7 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 
 import api from "@/lib/api";
+import { classifyError } from "@/utils/classifyError";
 import Link from "next/link";
 
 function ResetPasswordActiveContent() {
@@ -37,6 +38,7 @@ function ResetPasswordActiveContent() {
 
   useEffect(() => {
     if (!id || !code) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one-shot validation of URL params
       setStatus("error");
       setErrorMsg("链接参数无效");
     }
@@ -57,9 +59,9 @@ function ResetPasswordActiveContent() {
         password,
       });
       setStatus("success");
-    } catch (err: any) {
+    } catch (err: unknown) {
       setStatus("error");
-      setErrorMsg(err.response?.data?.msg || err.message || "重置失败，请重试");
+      setErrorMsg(classifyError(err).message || "重置失败，请重试");
     }
   }, [password, id, code]);
 
@@ -79,7 +81,7 @@ function ResetPasswordActiveContent() {
           {status === "input" && (
             <>
               <VpnKeyIcon color="primary" sx={{ fontSize: 48, mb: 2 }} />
-              <Typography variant="h6" fontWeight={600} gutterBottom>
+              <Typography sx={{ fontWeight: 600 }} variant="h6"  gutterBottom>
                 设置新密码
               </Typography>
               <TextField
@@ -129,7 +131,7 @@ function ResetPasswordActiveContent() {
           {status === "success" && (
             <>
               <CheckCircleIcon color="success" sx={{ fontSize: 64, mb: 2 }} />
-              <Typography variant="h6" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="h6" >
                 密码重置成功！
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
@@ -140,7 +142,7 @@ function ResetPasswordActiveContent() {
           {status === "error" && (
             <>
               <ErrorIcon color="error" sx={{ fontSize: 64, mb: 2 }} />
-              <Typography variant="h6" fontWeight={600}>
+              <Typography sx={{ fontWeight: 600 }} variant="h6" >
                 重置失败
               </Typography>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

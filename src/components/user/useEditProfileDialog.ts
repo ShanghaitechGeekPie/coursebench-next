@@ -5,6 +5,7 @@ import { useSWRConfig } from "swr";
 import { useAuth, useAuthDispatch } from "@/contexts/AuthContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import api from "@/lib/api";
+import { classifyError } from "@/utils/classifyError";
 import type { UserProfile } from "@/types";
 
 export interface EditProfileFormData {
@@ -148,9 +149,8 @@ export function useEditProfileDialog(): EditProfileDialogState {
 
       showSnackbar("个人信息已更新", "success");
       handleClose();
-    } catch (error: any) {
-      const errorMsg = error?.response?.data?.msg || "更新个人信息失败，请重试";
-      showSnackbar(errorMsg, "error");
+    } catch (error: unknown) {
+      showSnackbar(classifyError(error).message, "error");
     } finally {
       setIsLoading(false);
     }
@@ -183,9 +183,8 @@ export function useEditProfileDialog(): EditProfileDialogState {
       showSnackbar("密码已修改", "success");
       setPasswordData({ oldPassword: "", newPassword: "", captcha: "" });
       setStep(0);
-    } catch (error: any) {
-      const errorMsg = error?.response?.data?.msg || "修改密码失败，请重试";
-      showSnackbar(errorMsg, "error");
+    } catch (error: unknown) {
+      showSnackbar(classifyError(error).message, "error");
       setPasswordData((prev) => ({ ...prev, captcha: "" }));
       setTurnstileKey((k) => k + 1);
     } finally {

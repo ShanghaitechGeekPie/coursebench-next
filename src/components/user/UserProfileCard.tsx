@@ -49,7 +49,7 @@ export default function UserProfileCard({ user }: UserProfileCardProps) {
               mb: 2,
             }}
           />
-          <Typography variant="h5" fontWeight={700}>
+          <Typography sx={{ fontWeight: 700 }} variant="h5" >
             {getUserDisplayName(user)}
           </Typography>
           {user.realname && (

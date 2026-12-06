@@ -34,7 +34,7 @@ export default function TeacherProfile({ teacher }: TeacherProfileProps) {
         >
           {teacher.name.charAt(0)}
         </Avatar>
-        <Typography variant="h5" fontWeight={700}>
+        <Typography sx={{ fontWeight: 700 }} variant="h5" >
           {teacher.name}
         </Typography>
         {teacher.job && (

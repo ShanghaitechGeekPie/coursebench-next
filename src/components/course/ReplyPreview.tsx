@@ -7,7 +7,7 @@ import Button from "@mui/material/Button";
 import Avatar from "@mui/material/Avatar";
 import CircularProgress from "@mui/material/CircularProgress";
 import Divider from "@mui/material/Divider";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import ChatBubbleOutlinedIcon from "@mui/icons-material/ChatBubbleOutlined";
 
 import type { ApiResponse, Reply, ReplyListData } from "@/types";
 import { useReplies } from "@/hooks";
@@ -77,10 +77,10 @@ export default function ReplyPreview({
                   {getUserDisplayName(reply.user, reply.is_anonymous).charAt(0)}
                 </Avatar>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography
+                  <Typography sx={{ fontWeight: "bold" }}
                     variant="caption"
                     component="span"
-                    fontWeight="bold"
+                    
                     color="text.primary"
                   >
                     {getUserDisplayName(reply.user, reply.is_anonymous)}

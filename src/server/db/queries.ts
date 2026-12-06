@@ -354,7 +354,13 @@ export async function buildCommentResponse(
 
   // Get course
   const [course] = await db
-    .select({ id: courses.id, name: courses.name, code: courses.code, institute: courses.institute })
+    .select({
+      id: courses.id,
+      name: courses.name,
+      code: courses.code,
+      institute: courses.institute,
+      createdAt: courses.createdAt,
+    })
     .from(courses)
     .where(eq(courses.id, comment.courseId!));
 
@@ -408,7 +414,13 @@ export async function buildCommentResponse(
     score: comment.scores || [],
     user: userBrief,
     course: course
-      ? { id: course.id, name: course.name || "", code: course.code || "", institute: course.institute || "" }
+      ? {
+          id: course.id,
+          name: course.name || "",
+          code: course.code || "",
+          institute: course.institute || "",
+          created_at: course.createdAt.toISOString(),
+        }
       : null,
     group: group
       ? {
@@ -467,10 +479,19 @@ export async function buildCommentResponsesBatch(
             name: courses.name,
             code: courses.code,
             institute: courses.institute,
+            createdAt: courses.createdAt,
           })
           .from(courses)
           .where(inArray(courses.id, courseIds))
-      : Promise.resolve([] as { id: number; name: string | null; code: string | null; institute: string | null }[]),
+      : Promise.resolve(
+          [] as {
+            id: number;
+            name: string | null;
+            code: string | null;
+            institute: string | null;
+            createdAt: Date;
+          }[],
+        ),
     groupIds.length
       ? db.select().from(courseGroups).where(inArray(courseGroups.id, groupIds))
       : Promise.resolve([] as (typeof courseGroups.$inferSelect)[]),
@@ -555,6 +576,7 @@ export async function buildCommentResponsesBatch(
             name: course.name || "",
             code: course.code || "",
             institute: course.institute || "",
+            created_at: course.createdAt.toISOString(),
           }
         : null,
       group: group

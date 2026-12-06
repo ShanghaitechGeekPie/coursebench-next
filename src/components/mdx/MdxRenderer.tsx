@@ -22,11 +22,11 @@ const dynamicComponents: MDXComponents = {
     </Typography>
   ),
   h3: ({ children }) => (
-    <Typography
+    <Typography sx={{ fontWeight: 600 }}
       variant="subtitle1"
       component="h3"
       gutterBottom
-      fontWeight={600}
+      
     >
       {children}
     </Typography>

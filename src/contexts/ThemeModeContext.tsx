@@ -27,6 +27,7 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     // Load theme from localStorage or use light as default
     const savedMode = localStorage.getItem("theme-mode") as ThemeMode;
     if (savedMode === "dark" || savedMode === "light") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is unavailable during SSR
       setMode(savedMode);
     } else {
       // Default to light mode instead of system preference

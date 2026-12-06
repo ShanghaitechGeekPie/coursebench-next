@@ -33,7 +33,7 @@ export default function TeacherGroupFilter({
   if (groups.length === 0) return null;
 
   return (
-    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+    <Stack sx={{ flexWrap: "wrap" }} direction="row" spacing={1}  useFlexGap>
       {groups.map((group) => {
         const teacherName =
           group.teachers.map((t) => t.name).join(", ") || "未知";
@@ -53,7 +53,7 @@ export default function TeacherGroupFilter({
               },
             }}
             label={
-              <Stack direction="row" alignItems="center" sx={{ my: 1 }}>
+              <Stack direction="row"  sx={{ alignItems: "center", my: 1 }}>
                 <Collapse
                   in={selectedGroupIds.includes(group.id)}
                   orientation="horizontal"
