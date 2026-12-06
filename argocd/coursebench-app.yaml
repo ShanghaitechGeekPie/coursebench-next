@@ -44,6 +44,9 @@ spec:
         - .spec.postgresql.syncReplicaElectionConstraint
         - .spec.storage.resizeInUseVolumes
   syncPolicy:
+    automated:
+      prune: false
+      selfHeal: false
     syncOptions:
       - CreateNamespace=true
       - ServerSideApply=true
