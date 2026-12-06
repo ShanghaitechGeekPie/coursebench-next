@@ -17,11 +17,6 @@ const nextConfig: NextConfig = {
         destination: "/reset-password-active",
         permanent: true,
       },
-      {
-        source: "/recent",
-        destination: "/",
-        permanent: true,
-      },
     ];
   },
 };
