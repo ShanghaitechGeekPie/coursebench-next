@@ -51,8 +51,8 @@ import React from "react";
 import { ArrowUpward, Feedback } from "@mui/icons-material";
 
 const navLinks = [
-  { label: "漫游", href: "/" },
-  { label: "搜索课程", href: "/courses" },
+  { label: "全部课程", href: "/" },
+  { label: "最近评价", href: "/recent" },
   // { label: "赏金排名", href: "/ranking" },
   { label: "关于我们", href: "/about" },
 ] as const;
@@ -333,9 +333,9 @@ export default function Header() {
             )}
           </Toolbar>
 
-          <Collapse in={pathname === "/courses"}>
+          <Collapse in={pathname === "/"}>
             <Box className="flex w-full justify-center items-center mb-2 px-5">
-              {/* Search bar lives on the search page only */}
+              {/* Search bar (desktop only on home page) */}
               <TextField slotProps={{ input: {
                   startAdornment: (
                     <InputAdornment position="start">
