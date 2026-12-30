@@ -23,10 +23,14 @@ spec:
           ports:
             - containerPort: 3000
           env:
-            - name: CASDOOR_ALLOWED_AUDIENCES
-              value: "833e27462c104f1f3406"
             - name: CASDOOR_ENDPOINT
               value: "https://auth.geekpie.club"
+            - name: CASDOOR_CLIENT_ID
+              value: "4d0b4538c1d09dc59db9"
+            - name: CASDOOR_REDIRECT_URI
+              value: "https://coursebench.org/v1/user/casdoor/callback"
+            - name: CASDOOR_ALLOWED_AUDIENCES
+              value: "4d0b4538c1d09dc59db9"
           envFrom:
             - secretRef:
                 name: coursebench-secrets
