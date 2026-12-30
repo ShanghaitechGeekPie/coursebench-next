@@ -30,7 +30,7 @@ spec:
             - name: CASDOOR_REDIRECT_URI
               value: "https://coursebench.org/v1/user/casdoor/callback"
             - name: CASDOOR_ALLOWED_AUDIENCES
-              value: "4d0b4538c1d09dc59db9"
+              value: "833e27462c104f1f3406,4d0b4538c1d09dc59db9"
           envFrom:
             - secretRef:
                 name: coursebench-secrets
