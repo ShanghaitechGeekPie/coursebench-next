@@ -44,3 +44,6 @@ next-env.d.ts
 # local-only Kubernetes secrets (apply manually, never commit real values)
 /k8s/local/*.yaml
 !/k8s/local/*.example.yaml
+
+# local ELRC snapshots
+/elrc-snapshot

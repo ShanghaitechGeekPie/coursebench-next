@@ -125,16 +125,32 @@ export default function CourseDetailCard({
             >
               {/* Name + meta chips */}
               <Box>
-                <Typography sx={{ fontWeight: 700 }} variant="h4" >
+                <Typography sx={{ fontWeight: 700 }} variant="h4">
                   {course.name}
                 </Typography>
+                {course.name_en && (
+                  <Typography
+                    variant="subtitle1"
+                    color="text.secondary"
+                    sx={{ mt: 0.25 }}
+                  >
+                    {course.name_en}
+                  </Typography>
+                )}
                 <Typography
                   variant="subtitle2"
                   color="text.secondary"
                   sx={{ mt: 0.5 }}
                 >
-                  {course.code} | {course.credit} 学分 | {course.comment_num}{" "}
-                  评论
+                  {[
+                    course.code,
+                    `${course.credit} 学分`,
+                    course.class_hour ? `${course.class_hour} 学时` : null,
+                    course.category || null,
+                    `${course.comment_num} 评论`,
+                  ]
+                    .filter(Boolean)
+                    .join(" | ")}
                 </Typography>
               </Box>
 

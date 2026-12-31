@@ -61,13 +61,23 @@ export default function CourseCard({ course }: CourseCardProps) {
         <CardContent>
           <Typography
             variant="h6"
-            
             component="div"
-            sx={{ fontWeight: 800, mb: 1.2 }}
+            sx={{ fontWeight: 800, mb: course.name_en ? 0.25 : 1.2 }}
             noWrap
           >
             {course.name}
           </Typography>
+          {course.name_en && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              component="div"
+              sx={{ mb: 1 }}
+              noWrap
+            >
+              {course.name_en}
+            </Typography>
+          )}
 
           {/* Score badge */}
           <Box sx={{ display: "flex", justifyContent: "space-between", mb: 1 }}>

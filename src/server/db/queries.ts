@@ -3,11 +3,13 @@
  * Ported from backend/pkg/queries/
  */
 import { db } from "./index";
-import { eq, and, isNull, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, isNull, desc, asc, sql, inArray } from "drizzle-orm";
 import {
   users,
   courses,
+  courseProfiles,
   courseGroups,
+  courseSections,
   teachers,
   comments,
   commentLikes,
@@ -152,6 +154,10 @@ export async function buildProfileResponse(
 export interface CourseListItem {
   id: number;
   name: string;
+  name_en: string | null;
+  category: string | null;
+  class_hour: number | null;
+  latest_semester: string | null;
   institute: string;
   code: string;
   score: number[];
@@ -169,6 +175,10 @@ export async function getAllCourses(): Promise<CourseListItem[]> {
   return rows.map((c) => ({
     id: c.id,
     name: c.name || "",
+    name_en: c.nameEn ?? null,
+    category: c.category ?? null,
+    class_hour: c.classHour ?? null,
+    latest_semester: c.latestSemester ?? null,
     institute: c.institute || "",
     code: c.code || "",
     score: computeAverageScores(c.scores, c.commentCount ?? 0),
@@ -185,10 +195,22 @@ export async function getCourseDetail(courseId: number) {
     .where(and(eq(courses.id, courseId), isNull(courses.deletedAt)));
   if (!course) throw errors.CourseNotExists();
 
-  const groups = await db
-    .select()
-    .from(courseGroups)
-    .where(and(eq(courseGroups.courseId, courseId), isNull(courseGroups.deletedAt)));
+  const [groups, [profileRow], sectionRows] = await Promise.all([
+    db
+      .select()
+      .from(courseGroups)
+      .where(and(eq(courseGroups.courseId, courseId), isNull(courseGroups.deletedAt))),
+    db
+      .select()
+      .from(courseProfiles)
+      .where(and(eq(courseProfiles.courseId, courseId), isNull(courseProfiles.deletedAt)))
+      .limit(1),
+    db
+      .select()
+      .from(courseSections)
+      .where(and(eq(courseSections.courseId, courseId), isNull(courseSections.deletedAt)))
+      .orderBy(desc(courseSections.semester), asc(courseSections.serialNumber)),
+  ]);
 
   const groupIds = groups.map((g) => g.id);
 
@@ -226,8 +248,64 @@ export async function getCourseDetail(courseId: number) {
     };
   });
 
+  const profile = profileRow
+    ? {
+        course_kind: profileRow.courseKind ?? null,
+        name_en: profileRow.nameEn ?? null,
+        category: profileRow.category ?? null,
+        category_code: profileRow.categoryCode ?? null,
+        class_hour: profileRow.classHour ?? null,
+        syllabus_id: profileRow.syllabusId ?? null,
+        syllabus_semester: profileRow.syllabusSemester ?? null,
+        description: profileRow.description ?? null,
+        description_en: profileRow.descriptionEn ?? null,
+        teaching_objectives: profileRow.teachingObjectives ?? null,
+        teaching_objectives_en: profileRow.teachingObjectivesEn ?? null,
+        teaching_methods: profileRow.teachingMethods ?? null,
+        teaching_methods_en: profileRow.teachingMethodsEn ?? null,
+        content_schedule_html: profileRow.contentScheduleHtml ?? null,
+        content_schedule_en_html: profileRow.contentScheduleEnHtml ?? null,
+        assessment_criteria: profileRow.assessmentCriteria ?? null,
+        assessment_criteria_en: profileRow.assessmentCriteriaEn ?? null,
+        academic_integrity: profileRow.academicIntegrity ?? null,
+        academic_integrity_en: profileRow.academicIntegrityEn ?? null,
+        other_information: profileRow.otherInformation ?? null,
+        other_information_en: profileRow.otherInformationEn ?? null,
+        textbooks: profileRow.textbooks ?? [],
+        reference_books: profileRow.referenceBooks ?? [],
+        elrc_synced_at: profileRow.elrcSyncedAt ? profileRow.elrcSyncedAt.toISOString() : null,
+      }
+    : null;
+
+  const sections = sectionRows.map((s) => ({
+    id: s.id,
+    course_group_id: s.courseGroupId ?? null,
+    code: s.code,
+    serial_number: s.serialNumber,
+    semester: s.semester,
+    comment_semester: s.commentSemester ?? null,
+    course_kind: s.courseKind ?? null,
+    institute: s.institute ?? null,
+    student_count: s.studentCount ?? null,
+    elrc_hits: s.elrcHits ?? null,
+    elrc_content_id: s.elrcContentId ?? null,
+    elrc_cover: s.elrcCover ?? null,
+    syllabus_id: s.syllabusId ?? null,
+    area_code: s.areaCode ?? null,
+    area_name: s.areaName ?? null,
+    classrooms: s.classrooms ?? [],
+    teachers: s.teachers ?? [],
+    platform_links: s.platformLinks ?? [],
+    schedules: s.schedules ?? [],
+    synced_at: s.syncedAt ? s.syncedAt.toISOString() : null,
+  }));
+
   return {
     name: course.name || "",
+    name_en: course.nameEn ?? null,
+    category: course.category ?? null,
+    class_hour: course.classHour ?? null,
+    latest_semester: course.latestSemester ?? null,
     code: course.code || "",
     id: course.id,
     institute: course.institute || "",
@@ -236,6 +314,8 @@ export async function getCourseDetail(courseId: number) {
     comment_num: course.commentCount ?? 0,
     created_at: course.createdAt.toISOString(),
     groups: groupsData,
+    profile,
+    sections,
   };
 }
 
@@ -273,6 +353,10 @@ export async function getTeacherDetail(teacherId: number) {
     teacherCourses = courseRows.map((c) => ({
       id: c.id,
       name: c.name || "",
+      name_en: c.nameEn ?? null,
+      category: c.category ?? null,
+      class_hour: c.classHour ?? null,
+      latest_semester: c.latestSemester ?? null,
       institute: c.institute || "",
       code: c.code || "",
       score: computeAverageScores(c.scores, c.commentCount ?? 0),

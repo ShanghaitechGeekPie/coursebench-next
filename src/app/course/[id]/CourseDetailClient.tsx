@@ -14,6 +14,7 @@ import useSWR from "swr";
 import { fetcher } from "@/lib/fetcher";
 import {
   CourseDetailCard,
+  CourseEnrichmentSection,
   TeacherGroupFilter,
   CommentCard,
   CommentDialog,
@@ -191,6 +192,10 @@ export default function CourseDetailClient({
       </SpeedDial>
       <Grid container spacing={3}>
         <CourseDetailCard course={course} comments={displayedComments} />
+        <CourseEnrichmentSection
+          course={course}
+          onSelectGroup={(groupId) => setSelectedGroupIds([groupId])}
+        />
 
         {/* Sidebar: filters */}
         <Grid size={{ xs: 12, md: 4 }}>

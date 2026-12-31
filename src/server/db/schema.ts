@@ -5,8 +5,16 @@ import {
   bigint,
   boolean,
   timestamp,
+  jsonb,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type {
+  CourseBook,
+  SectionTeacher,
+  SectionPlatformLink,
+  SectionScheduleSlot,
+} from "@/types/course";
 
 // ---------- helpers ----------
 
@@ -71,12 +79,102 @@ export const teachers = pgTable("teachers", {
 export const courses = pgTable("courses", {
   ...gormModel(),
   name: text("name"),
+  nameEn: text("name_en"),
+  category: text("category"),
+  classHour: bigintCol("class_hour"),
+  latestSemester: text("latest_semester"),
   institute: text("institute"),
   credit: bigintCol("credit").default(0),
   code: text("code"),
   scores: bigint("scores", { mode: "number" }).array(),
   commentCount: bigintCol("comment_count").default(0),
 });
+
+// ---------- course_profiles (1:1 ELRC syllabus & books) ----------
+
+export const courseProfiles = pgTable(
+  "course_profiles",
+  {
+    ...gormModel(),
+    courseId: bigintCol("course_id").notNull(),
+    courseKind: text("course_kind"), // "bk" | "yjs"
+    nameEn: text("name_en"),
+    category: text("category"),
+    categoryCode: text("category_code"),
+    classHour: bigintCol("class_hour"),
+    syllabusId: text("syllabus_id"),
+    syllabusSemester: text("syllabus_semester"),
+    description: text("description"),
+    descriptionEn: text("description_en"),
+    teachingObjectives: text("teaching_objectives"),
+    teachingObjectivesEn: text("teaching_objectives_en"),
+    teachingMethods: text("teaching_methods"),
+    teachingMethodsEn: text("teaching_methods_en"),
+    contentScheduleHtml: text("content_schedule_html"),
+    contentScheduleEnHtml: text("content_schedule_en_html"),
+    assessmentCriteria: text("assessment_criteria"),
+    assessmentCriteriaEn: text("assessment_criteria_en"),
+    academicIntegrity: text("academic_integrity"),
+    academicIntegrityEn: text("academic_integrity_en"),
+    otherInformation: text("other_information"),
+    otherInformationEn: text("other_information_en"),
+    textbooks: jsonb("textbooks").$type<CourseBook[]>().default([]).notNull(),
+    referenceBooks: jsonb("reference_books").$type<CourseBook[]>().default([]).notNull(),
+    elrcSyncedAt: timestamp("elrc_synced_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("uidx_course_profiles_course_id").on(table.courseId)],
+);
+
+// ---------- course_sections (1:N per-semester offerings, platform links & timetables) ----------
+
+export const courseSections = pgTable(
+  "course_sections",
+  {
+    ...gormModel(),
+    courseId: bigintCol("course_id").notNull(),
+    courseGroupId: bigintCol("course_group_id"),
+    code: text("code").notNull(),
+    serialNumber: text("serial_number").notNull(),
+    semester: text("semester").notNull(),
+    commentSemester: bigintCol("comment_semester"),
+    courseKind: text("course_kind"), // "bk" | "yjs"
+    institute: text("institute"),
+    studentCount: bigintCol("student_count"),
+    elrcHits: bigintCol("elrc_hits"),
+    elrcContentId: text("elrc_content_id"),
+    elrcCover: text("elrc_cover"),
+    syllabusId: text("syllabus_id"),
+    areaCode: text("area_code"),
+    areaName: text("area_name"),
+    classrooms: jsonb("classrooms").$type<string[]>().default([]).notNull(),
+    teachers: jsonb("teachers").$type<SectionTeacher[]>().default([]).notNull(),
+    platformLinks: jsonb("platform_links").$type<SectionPlatformLink[]>().default([]).notNull(),
+    schedules: jsonb("schedules").$type<SectionScheduleSlot[]>().default([]).notNull(),
+    syncedAt: timestamp("synced_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("uidx_course_sections_semester_serial").on(table.semester, table.serialNumber),
+    index("idx_course_sections_course_id").on(table.courseId),
+    index("idx_course_sections_semester").on(table.semester),
+    index("idx_course_sections_course_group_id").on(table.courseGroupId),
+  ],
+);
+
+// ---------- elrc_areas (campus / building / classroom dictionary) ----------
+
+export const elrcAreas = pgTable(
+  "elrc_areas",
+  {
+    areaId: bigintCol("area_id").primaryKey(),
+    code: text("code"),
+    name: text("name").notNull(),
+    fullname: text("fullname"),
+    type: text("type"),
+    parentId: bigintCol("parent_id"),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("idx_elrc_areas_code").on(table.code)],
+);
 
 // ---------- course_groups ----------
 

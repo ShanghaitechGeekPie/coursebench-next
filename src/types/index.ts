@@ -5,7 +5,18 @@ export type {
   CommentSortKey,
   SelectOption,
 } from "./common";
-export type { Course, CourseGroup, CourseDetail, GroupTeacher } from "./course";
+export type {
+  Course,
+  CourseGroup,
+  CourseDetail,
+  GroupTeacher,
+  CourseBook,
+  SectionTeacher,
+  SectionPlatformLink,
+  SectionScheduleSlot,
+  CourseProfile,
+  CourseSection,
+} from "./course";
 export type { Teacher } from "./teacher";
 export type {
   Comment,

@@ -40,8 +40,27 @@ const TABLES = [
     name: "courses",
     cols: [
       "id", "created_at", "updated_at", "deleted_at",
-      "name", "institute", "credit", "code", "scores", "comment_count",
+      "name", "name_en", "category", "class_hour", "latest_semester",
+      "institute", "credit", "code", "scores", "comment_count",
     ],
+    hasId: true,
+  },
+  {
+    name: "course_profiles",
+    cols: [
+      "id", "created_at", "updated_at", "deleted_at",
+      "course_id", "course_kind", "name_en", "category", "category_code",
+      "class_hour", "syllabus_id", "syllabus_semester",
+      "description", "description_en",
+      "teaching_objectives", "teaching_objectives_en",
+      "teaching_methods", "teaching_methods_en",
+      "content_schedule_html", "content_schedule_en_html",
+      "assessment_criteria", "assessment_criteria_en",
+      "academic_integrity", "academic_integrity_en",
+      "other_information", "other_information_en",
+      "textbooks", "reference_books", "elrc_synced_at",
+    ],
+    jsonbCols: new Set(["textbooks", "reference_books"]),
     hasId: true,
   },
   {
@@ -51,6 +70,24 @@ const TABLES = [
       "code", "course_id", "scores", "comment_count",
     ],
     hasId: true,
+  },
+  {
+    name: "course_sections",
+    cols: [
+      "id", "created_at", "updated_at", "deleted_at",
+      "course_id", "course_group_id", "code", "serial_number", "semester",
+      "comment_semester", "course_kind", "institute",
+      "student_count", "elrc_hits", "elrc_content_id", "elrc_cover",
+      "syllabus_id", "area_code", "area_name",
+      "classrooms", "teachers", "platform_links", "schedules", "synced_at",
+    ],
+    jsonbCols: new Set(["classrooms", "teachers", "platform_links", "schedules"]),
+    hasId: true,
+  },
+  {
+    name: "elrc_areas",
+    cols: ["area_id", "code", "name", "fullname", "type", "parent_id", "updated_at"],
+    hasId: false,
   },
   {
     name: "course_teachers",
@@ -188,9 +225,11 @@ export async function migratePg({ dryRun = false, truncate = false } = {}) {
         const params = [];
         let p = 1;
         for (const row of rows) {
-          const ph = t.cols.map(() => `$${p++}`);
+          const ph = t.cols.map((c) => (t.jsonbCols?.has(c) ? `$${p++}::text::jsonb` : `$${p++}`));
           placeholders.push(`(${ph.join(", ")})`);
-          for (const c of t.cols) params.push(row[c]);
+          for (const c of t.cols) {
+            params.push(t.jsonbCols?.has(c) ? JSON.stringify(row[c] ?? []) : row[c]);
+          }
         }
         const insertSql = `INSERT INTO ${qIdent(t.name)} (${colList}) VALUES ${placeholders.join(", ")}`;
         await dst.unsafe(insertSql, params);
