@@ -8,7 +8,10 @@
  *   unset_admin <user_id>                  Remove admin
  *   set_community_admin <user_id>          Set user as community admin
  *   unset_community_admin <user_id>        Remove community admin
- *   import_elrc <semester> [--dry-run] [--update-existing] Import courses from ELRC API
+ *   import_elrc <semester> [--dry-run] [--update-existing] [--no-timetable] Import courses from ELRC API
+ *   apply_elrc_schema [--dry-run]          Apply incremental ELRC schema migration
+ *   snapshot_elrc [options]                Capture offline ELRC snapshot (zero DB writes)
+ *   backfill_elrc <snapshot_dir> [options] Backfill existing DB courses from ELRC snapshot
  *   import_teacher <csv_path>              Update teacher info from CSV
  *   import_course <csv_dir>                Import courses from CSV directory
  *   import_teacher_uniid <json_path>       Update teacher UniIDs from JSON
@@ -32,7 +35,21 @@ Commands:
   unset_admin <user_id>               Remove admin
   set_community_admin <user_id>       Set user as community admin
   unset_community_admin <user_id>     Remove community admin
-  import_elrc <semester> [--dry-run] [--update-existing] Import from ELRC API (e.g. 2024-2025-3)
+  import_elrc <semester> [--dry-run] [--update-existing] [--no-timetable] Import from ELRC API (e.g. 2026-2027-1)
+  apply_elrc_schema [--dry-run]       Apply incremental ELRC schema migration (0001_elrc_enrichment.sql)
+  snapshot_elrc [options]             Capture offline ELRC snapshot (zero DB writes)
+    --out <dir>                         Output directory (default: ./elrc-snapshot)
+    --semesters <list|all>              Comma-separated semesters or "all" (default: all)
+    --details-from <semester>           Fetch bks/yjs details from semester onward (default: 2015-2016-1)
+    --timetable <semester>              Semester to scan timetable_list (default: latest)
+    --no-details                        Skip bks/yjs detail fetching
+    --concurrency <n>                   Detail fetch workers (1-8, default: 4)
+    --resume                            Resume interrupted snapshot
+  backfill_elrc <snapshot_dir> [opts] Backfill existing DB courses from snapshot
+    --dry-run                           Preview only, no DB writes
+    --no-fix-basics                     Do not repair 0-credit / 未知单位 courses
+    --limit <n>                         Limit to first N matched courses
+    --yes                               Skip confirmation prompt
   import_teacher <csv_path>           Update teacher info from CSV
   import_course <csv_dir>             Import courses from CSV directory
   import_teacher_uniid <json_path>    Update teacher UniIDs from JSON
@@ -67,12 +84,48 @@ try {
       break;
     }
     case "import_elrc": {
-      if (!args[1]) { console.error("Missing <semester>. e.g. 2024-2025-3"); process.exit(1); }
+      if (!args[1]) { console.error("Missing <semester>. e.g. 2026-2027-1"); process.exit(1); }
       const dryRun = args.includes("--dry-run");
       const updateExisting = args.includes("--update-existing") || args.includes("--full");
+      const skipTimetable = args.includes("--no-timetable");
       const semester = args.find((a) => a !== "import_elrc" && !a.startsWith("--"));
       const { importELRC } = await import("./commands/import-elrc.mjs");
-      await importELRC(semester, { dryRun, updateExisting });
+      await importELRC(semester, { dryRun, updateExisting, skipTimetable });
+      break;
+    }
+    case "apply_elrc_schema": {
+      const dryRun = args.includes("--dry-run");
+      const { applyElrcSchema } = await import("./commands/apply-elrc-schema.mjs");
+      await applyElrcSchema({ dryRun });
+      break;
+    }
+    case "snapshot_elrc": {
+      const opts = {
+        resume: args.includes("--resume"),
+        skipDetails: args.includes("--no-details"),
+      };
+      for (let i = 1; i < args.length; i++) {
+        if (args[i] === "--out" && args[i + 1]) opts.outDir = args[++i];
+        else if (args[i] === "--semesters" && args[i + 1]) opts.semestersArg = args[++i];
+        else if (args[i] === "--details-from" && args[i + 1]) opts.detailsFrom = args[++i];
+        else if (args[i] === "--timetable" && args[i + 1]) opts.timetableSemester = args[++i];
+        else if (args[i] === "--concurrency" && args[i + 1]) opts.concurrency = parseInt(args[++i], 10);
+      }
+      const { snapshotElrc } = await import("./commands/snapshot-elrc.mjs");
+      await snapshotElrc(opts);
+      break;
+    }
+    case "backfill_elrc": {
+      const snapshotDir = args.find((a, idx) => idx > 0 && !a.startsWith("--") && args[idx - 1] !== "--limit");
+      if (!snapshotDir) { console.error("Missing <snapshot_dir>. e.g. ./elrc-snapshot"); process.exit(1); }
+      const dryRun = args.includes("--dry-run");
+      const fixMissingBasics = !args.includes("--no-fix-basics");
+      const yes = args.includes("--yes");
+      let limit = 0;
+      const limitIdx = args.indexOf("--limit");
+      if (limitIdx !== -1 && args[limitIdx + 1]) limit = parseInt(args[limitIdx + 1], 10) || 0;
+      const { backfillElrc } = await import("./commands/backfill-elrc.mjs");
+      await backfillElrc(snapshotDir, { dryRun, fixMissingBasics, yes, limit });
       break;
     }
     case "import_teacher": {

@@ -125,9 +125,13 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
       if (isRegexp) {
         try {
           const regex = new RegExp(keys, "i");
-          result = result.filter(
-            (c) => regex.test(c.name) || regex.test(c.code),
-          );
+        result = result.filter(
+          (c) =>
+            regex.test(c.name) ||
+            regex.test(c.code) ||
+            (c.name_en ? regex.test(c.name_en) : false) ||
+            (c.category ? regex.test(c.category) : false),
+        );
         } catch {
           // Invalid regex, ignore
         }
@@ -140,9 +144,15 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
 
         result = result.filter((c) => {
           const name = c.name.toLowerCase();
+          const nameEn = (c.name_en || "").toLowerCase();
           const code = c.code.toLowerCase();
+          const category = (c.category || "").toLowerCase();
           return keywords.every(
-            (keyword) => name.includes(keyword) || code.includes(keyword),
+            (keyword) =>
+              name.includes(keyword) ||
+              nameEn.includes(keyword) ||
+              code.includes(keyword) ||
+              category.includes(keyword),
           );
         });
       }
