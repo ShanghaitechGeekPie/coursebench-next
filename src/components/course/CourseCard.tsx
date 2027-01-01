@@ -50,10 +50,10 @@ export default function CourseCard({ course }: CourseCardProps) {
               justifyContent: "space-between",
             }}
           >
-            <Typography variant="caption" color="#fff">
+            <Typography variant="caption" sx={{ color: "#fff" }}>
               {course.code}
             </Typography>
-            <Typography variant="caption" color="#fff">
+            <Typography variant="caption" sx={{ color: "#fff" }}>
               {course.institute}
             </Typography>
           </Box>
