@@ -184,6 +184,19 @@ export default function CourseCard({ course }: CourseCardProps) {
               variant="outlined"
               sx={{ fontSize: "0.7rem", height: 22 }}
             />
+            {course.category && (
+              <Chip
+                label={course.category}
+                size="small"
+                variant="outlined"
+                sx={{
+                  fontSize: "0.7rem",
+                  height: 22,
+                  color: "text.secondary",
+                  maxWidth: "100%",
+                }}
+              />
+            )}
           </Box>
         </CardContent>
       </CardActionArea>

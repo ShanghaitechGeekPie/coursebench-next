@@ -8,23 +8,17 @@ import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import Button from "@mui/material/Button";
 import IconButton from "@mui/material/IconButton";
-import TextField from "@mui/material/TextField";
-import InputAdornment from "@mui/material/InputAdornment";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Box from "@mui/material/Box";
-import Tooltip from "@mui/material/Tooltip";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import MenuIcon from "@mui/icons-material/Menu";
-import SearchIcon from "@mui/icons-material/Search";
-import RegexIcon from "@mui/icons-material/DataObject";
 import PersonIcon from "@mui/icons-material/Person";
 import LogoutIcon from "@mui/icons-material/Logout";
 import SettingsIcon from "@mui/icons-material/Settings";
 
 import { useAuth, useAuthDispatch } from "@/contexts/AuthContext";
-import { useSearch, useSearchDispatch } from "@/contexts/SearchContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import api from "@/lib/api";
 import { clearPreset } from "@/lib/cookies";
@@ -33,6 +27,7 @@ import RegisterDialog from "@/components/user/RegisterDialog";
 import UserAvatar from "@/components/user/UserAvatar";
 import ThemeToggle from "@/components/ThemeToggle";
 import MobileDrawer from "./MobileDrawer";
+import CourseSearchBar from "./CourseSearchBar";
 import Logo from "../Logo";
 import {
   Collapse,
@@ -106,8 +101,6 @@ export default function Header() {
 
   const { isLogin, userProfile } = useAuth();
   const authDispatch = useAuthDispatch();
-  const { keys, isRegexp } = useSearch();
-  const searchDispatch = useSearchDispatch();
   const showSnackbar = useSnackbar();
   const AppBarRef = useRef(null);
 
@@ -335,42 +328,7 @@ export default function Header() {
 
           <Collapse in={pathname === "/"}>
             <Box className="flex w-full justify-center items-center mb-2 px-5">
-              {/* Search bar (desktop only on home page) */}
-              <TextField slotProps={{ input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchIcon fontSize="small" />
-                    </InputAdornment>
-                  ),
-                  endAdornment: (
-                    <InputAdornment position="end">
-                      <Tooltip
-                        title={isRegexp ? "正则表达式已开启" : "开启正则搜索"}
-                      >
-                        <IconButton
-                          size="small"
-                          onClick={() =>
-                            searchDispatch({ type: "TOGGLE_REGEXP" })
-                          }
-                          color={isRegexp ? "primary" : "default"}
-                        >
-                          <RegexIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    </InputAdornment>
-                  ),
-                } }}
-                size="small"
-                placeholder={
-                  isRegexp ? "输入正则表达式" : "搜索课程，空格分隔关键词"
-                }
-                value={keys}
-                onChange={(e) =>
-                  searchDispatch({ type: "SET_KEYS", payload: e.target.value })
-                }
-                
-                className="w-full max-w-2xl"
-              />
+              <CourseSearchBar enabled={pathname === "/"} />
             </Box>
           </Collapse>
         </AppBar>

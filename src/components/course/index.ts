@@ -1,5 +1,6 @@
 export { default as CourseCard } from "./CourseCard";
 export { default as InstituteFilter } from "./InstituteFilter";
+export { default as CategoryFilter } from "./CategoryFilter";
 export { default as SortBar } from "./SortBar";
 export { default as CourseDetailCard } from "./CourseDetailCard";
 export { default as CourseEnrichmentSection } from "./CourseEnrichmentSection";
