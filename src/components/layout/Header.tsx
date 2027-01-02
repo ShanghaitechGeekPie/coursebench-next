@@ -283,7 +283,7 @@ export default function Header() {
                   </MenuItem> */}
                   <MenuItem
                     component={Link}
-                    href="https://github.com/ShanghaitechGeekPie/coursebench_official/issues"
+                    href="https://github.com/ShanghaitechGeekPie/coursebench-next/issues"
                   >
                     <Feedback sx={{ mr: 1 }} fontSize="small" />
                     反馈 (Github)

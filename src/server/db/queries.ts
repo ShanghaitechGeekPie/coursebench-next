@@ -844,3 +844,119 @@ export async function getRanklist() {
     is_anonymous: r.isAnonymous ?? false,
   }));
 }
+
+// ---------- about page aggregate stats ----------
+
+export interface InstituteStat {
+  institute: string;
+  courseCount: number;
+  commentCount: number;
+}
+
+export interface AboutStats {
+  courseCount: number;
+  commentedCourseCount: number;
+  commentCount: number;
+  replyCount: number;
+  userCount: number;
+  teacherCount: number;
+  institutes: InstituteStat[];
+  isLive: boolean;
+}
+
+const FALLBACK_ABOUT_STATS: AboutStats = {
+  courseCount: 1200,
+  commentedCourseCount: 540,
+  commentCount: 3800,
+  replyCount: 1600,
+  userCount: 2400,
+  teacherCount: 480,
+  institutes: [
+    { institute: "信息科学与技术学院", courseCount: 320, commentCount: 1280 },
+    { institute: "物质科学与技术学院", courseCount: 260, commentCount: 820 },
+    { institute: "人文科学研究院", courseCount: 190, commentCount: 690 },
+    { institute: "生命科学与技术学院", courseCount: 150, commentCount: 410 },
+    { institute: "创业与管理学院", courseCount: 120, commentCount: 310 },
+    { institute: "创意与艺术学院", courseCount: 95, commentCount: 190 },
+    { institute: "数学科学研究所", courseCount: 65, commentCount: 140 },
+    { institute: "生物医学工程学院", courseCount: 45, commentCount: 90 },
+  ],
+  isLive: false,
+};
+
+/**
+ * Aggregate numeric statistics for the About page.
+ * Intentionally returns only counts and per-institute totals (no user comment text).
+ */
+export async function getAboutStats(): Promise<AboutStats> {
+  if (!process.env.DATABASE_URL) {
+    return FALLBACK_ABOUT_STATS;
+  }
+
+  try {
+    const [
+      [courseAgg],
+      [commentAgg],
+      [replyAgg],
+      [userAgg],
+      [teacherAgg],
+      instituteRows,
+    ] = await Promise.all([
+      db
+        .select({
+          total: sql<number>`count(*)`,
+          commented: sql<number>`count(*) filter (where coalesce(${courses.commentCount}, 0) > 0)`,
+        })
+        .from(courses)
+        .where(isNull(courses.deletedAt)),
+      db
+        .select({ total: sql<number>`count(*)` })
+        .from(comments)
+        .where(isNull(comments.deletedAt)),
+      db
+        .select({ total: sql<number>`count(*)` })
+        .from(replies)
+        .where(isNull(replies.deletedAt)),
+      db
+        .select({ total: sql<number>`count(*)` })
+        .from(users)
+        .where(isNull(users.deletedAt)),
+      db
+        .select({ total: sql<number>`count(*)` })
+        .from(teachers)
+        .where(isNull(teachers.deletedAt)),
+      db
+        .select({
+          institute: courses.institute,
+          courseCount: sql<number>`count(*)`,
+          commentCount: sql<number>`coalesce(sum(${courses.commentCount}), 0)`,
+        })
+        .from(courses)
+        .where(isNull(courses.deletedAt))
+        .groupBy(courses.institute),
+    ]);
+
+    const institutes: InstituteStat[] = instituteRows
+      .filter((r) => Boolean(r.institute && r.institute.trim()))
+      .map((r) => ({
+        institute: r.institute!.trim(),
+        courseCount: Number(r.courseCount ?? 0),
+        commentCount: Number(r.commentCount ?? 0),
+      }))
+      .sort((a, b) => b.commentCount - a.commentCount || b.courseCount - a.courseCount);
+
+    return {
+      courseCount: Number(courseAgg?.total ?? 0),
+      commentedCourseCount: Number(courseAgg?.commented ?? 0),
+      commentCount: Number(commentAgg?.total ?? 0),
+      replyCount: Number(replyAgg?.total ?? 0),
+      userCount: Number(userAgg?.total ?? 0),
+      teacherCount: Number(teacherAgg?.total ?? 0),
+      institutes,
+      isLive: true,
+    };
+  } catch (err) {
+    console.error("Failed to query About page stats, falling back to defaults:", err);
+    return FALLBACK_ABOUT_STATS;
+  }
+}
