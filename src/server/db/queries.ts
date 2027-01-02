@@ -3,7 +3,7 @@
  * Ported from backend/pkg/queries/
  */
 import { db } from "./index";
-import { eq, and, isNull, desc, asc, sql, inArray } from "drizzle-orm";
+import { eq, and, ne, isNull, desc, asc, sql, inArray } from "drizzle-orm";
 import {
   users,
   courses,
@@ -22,6 +22,7 @@ import * as errors from "../errors";
 import { resolveAvatarUrl } from "../storage/blob";
 
 const SCORE_LENGTH = 4;
+const TEACHER_OTHER_ID = 100000001;
 
 // ---------- score helpers ----------
 
@@ -158,6 +159,8 @@ export interface CourseListItem {
   category: string | null;
   class_hour: number | null;
   latest_semester: string | null;
+  semesters?: string[];
+  teachers?: string[];
   institute: string;
   code: string;
   score: number[];
@@ -167,25 +170,87 @@ export interface CourseListItem {
 }
 
 export async function getAllCourses(): Promise<CourseListItem[]> {
-  const rows = await db
-    .select()
-    .from(courses)
-    .where(isNull(courses.deletedAt));
+  const [rows, sectionSemRows, courseTeacherRows] = await Promise.all([
+    db.select().from(courses).where(isNull(courses.deletedAt)),
+    db
+      .selectDistinct({
+        courseId: courseSections.courseId,
+        semester: courseSections.semester,
+      })
+      .from(courseSections)
+      .where(isNull(courseSections.deletedAt)),
+    db
+      .selectDistinct({
+        courseId: courseGroups.courseId,
+        teacherName: teachers.name,
+      })
+      .from(courseGroups)
+      .innerJoin(
+        coursegroupTeachers,
+        eq(coursegroupTeachers.courseGroupId, courseGroups.id),
+      )
+      .innerJoin(teachers, eq(teachers.id, coursegroupTeachers.teacherId))
+      .where(
+        and(
+          isNull(courseGroups.deletedAt),
+          isNull(teachers.deletedAt),
+          ne(teachers.id, TEACHER_OTHER_ID),
+        ),
+      ),
+  ]);
 
-  return rows.map((c) => ({
-    id: c.id,
-    name: c.name || "",
-    name_en: c.nameEn ?? null,
-    category: c.category ?? null,
-    class_hour: c.classHour ?? null,
-    latest_semester: c.latestSemester ?? null,
-    institute: c.institute || "",
-    code: c.code || "",
-    score: computeAverageScores(c.scores, c.commentCount ?? 0),
-    credit: c.credit ?? 0,
-    comment_num: c.commentCount ?? 0,
-    created_at: c.createdAt.toISOString(),
-  }));
+  const semestersByCourse = new Map<number, Set<string>>();
+  for (const r of sectionSemRows) {
+    const sem = r.semester?.trim();
+    if (!sem) continue;
+    let set = semestersByCourse.get(r.courseId);
+    if (!set) {
+      set = new Set<string>();
+      semestersByCourse.set(r.courseId, set);
+    }
+    set.add(sem);
+  }
+
+  const teachersByCourse = new Map<number, Set<string>>();
+  for (const r of courseTeacherRows) {
+    if (r.courseId == null) continue;
+    const name = r.teacherName?.trim();
+    if (!name || name === "其他") continue;
+    let set = teachersByCourse.get(r.courseId);
+    if (!set) {
+      set = new Set<string>();
+      teachersByCourse.set(r.courseId, set);
+    }
+    set.add(name);
+  }
+
+  return rows.map((c) => {
+    const semSet = semestersByCourse.get(c.id) ?? new Set<string>();
+    if (c.latestSemester?.trim()) semSet.add(c.latestSemester.trim());
+    const semesters = Array.from(semSet).sort((a, b) => b.localeCompare(a));
+
+    const teacherSet = teachersByCourse.get(c.id);
+    const courseTeacherNames = teacherSet
+      ? Array.from(teacherSet).sort((a, b) => a.localeCompare(b, "zh-CN"))
+      : [];
+
+    return {
+      id: c.id,
+      name: c.name || "",
+      name_en: c.nameEn ?? null,
+      category: c.category ?? null,
+      class_hour: c.classHour ?? null,
+      latest_semester: c.latestSemester ?? null,
+      semesters,
+      teachers: courseTeacherNames,
+      institute: c.institute || "",
+      code: c.code || "",
+      score: computeAverageScores(c.scores, c.commentCount ?? 0),
+      credit: c.credit ?? 0,
+      comment_num: c.commentCount ?? 0,
+      created_at: c.createdAt.toISOString(),
+    };
+  });
 }
 
 export async function getCourseDetail(courseId: number) {
