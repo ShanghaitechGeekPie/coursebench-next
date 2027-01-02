@@ -21,16 +21,24 @@ import RegexIcon from "@mui/icons-material/DataObject";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 
 import { fetcher } from "@/lib/fetcher";
 import { useSearch, useSearchDispatch } from "@/contexts/SearchContext";
 import {
   buildCategoryStats,
+  buildCourseSearchIndexSets,
   buildSemesterStats,
   buildTeacherStats,
+  extractPrefixTokens,
   formatPrefixedToken,
+  formatSemesterDisplay,
   getActiveSearchToken,
+  normalizeSemesterInput,
   replaceSearchToken,
+  serializeSearchTokens,
+  validateFilterToken,
+  type CommittedSearchToken,
   type SearchPrefixKind,
 } from "@/utils";
 import type { ApiResponse, Course } from "@/types";
@@ -46,33 +54,53 @@ type SearchCandidate =
       prefixKind: SearchPrefixKind;
       label: string;
       description: string;
-      examples: string[];
+      examples: { raw: string; display: string }[];
       insertText: string;
-      appendSpace: boolean;
     }
   | {
       kind: "value";
       key: string;
       prefixKind: SearchPrefixKind;
-      name: string;
+      value: string;
+      displayLabel: string;
+      secondaryLabel?: string;
       count: number;
       muted?: boolean;
-      insertText: string;
-      appendSpace: boolean;
     };
 
 const MAX_TEACHER_CANDIDATES = 30;
 
+function mergeUniqueTokens(
+  existing: CommittedSearchToken[],
+  incoming: CommittedSearchToken[],
+): CommittedSearchToken[] {
+  if (incoming.length === 0) return existing;
+  const result = [...existing];
+  for (const item of incoming) {
+    const dup = result.some(
+      (t) =>
+        t.kind === item.kind &&
+        t.value.toLowerCase() === item.value.toLowerCase(),
+    );
+    if (!dup) result.push(item);
+  }
+  return result;
+}
+
 function PrefixIcon({
   kind,
   muted,
+  size = 18,
+  color,
 }: {
   kind: SearchPrefixKind;
   muted?: boolean;
+  size?: number;
+  color?: string;
 }) {
   const sx = {
-    fontSize: 18,
-    color: muted ? "text.disabled" : "action.active",
+    fontSize: size,
+    color: color ?? (muted ? "text.disabled" : "action.active"),
     flexShrink: 0,
   };
   if (kind === "sem") return <CalendarMonthOutlinedIcon sx={sx} />;
@@ -93,6 +121,14 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const isComposingRef = useRef(false);
+
+  const [committedTokens, setCommittedTokens] = useState<
+    CommittedSearchToken[]
+  >(() => (isRegexp ? [] : extractPrefixTokens(keys, true).extracted));
+  const [draftText, setDraftText] = useState<string>(() =>
+    isRegexp ? keys : extractPrefixTokens(keys, true).remainingDraft,
+  );
 
   const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
@@ -114,38 +150,52 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
   }, [containerEl]);
 
   const courses = useMemo(() => data?.data ?? [], [data]);
+  const isDataLoaded = courses.length > 0;
   const categoryStats = useMemo(() => buildCategoryStats(courses), [courses]);
   const semesterStats = useMemo(() => buildSemesterStats(courses), [courses]);
   const teacherStats = useMemo(() => buildTeacherStats(courses), [courses]);
+  const searchIndexSets = useMemo(
+    () => buildCourseSearchIndexSets(courses),
+    [courses],
+  );
+
+  const commitState = (
+    nextTokens: CommittedSearchToken[],
+    nextDraft: string,
+  ) => {
+    setCommittedTokens(nextTokens);
+    setDraftText(nextDraft);
+    const serialized = serializeSearchTokens(nextTokens, nextDraft);
+    searchDispatch({ type: "SET_KEYS", payload: serialized });
+  };
 
   const syntaxExamples = useMemo(() => {
-    const catExamples = categoryStats
+    const catValues = categoryStats
       .filter((s) => !s.isUncategorized)
       .slice(0, 2)
-      .map((s) => formatPrefixedToken("cat", s.name));
-    const semExamples = semesterStats
-      .slice(0, 2)
-      .map((s) => formatPrefixedToken("sem", s.name));
-    const teacherExamples = teacherStats
-      .slice(0, 2)
-      .map((s) => formatPrefixedToken("teacher", s.name));
+      .map((s) => s.name);
+    const semValues = semesterStats.slice(0, 2).map((s) => s.name);
+    const teacherValues = teacherStats.slice(0, 2).map((s) => s.name);
+
+    const cats = catValues.length > 0 ? catValues : ["专业选修", "专业必修"];
+    const sems =
+      semValues.length > 0 ? semValues : ["2026-2027-1", "2025-2026-2"];
+    const teachers =
+      teacherValues.length > 0 ? teacherValues : ["杨华", "廖树林"];
 
     return {
-      cat: catExamples.length > 0 ? catExamples : ["cat:专业选修", "cat:专业必修"],
-      sem:
-        semExamples.length > 0
-          ? semExamples
-          : ["sem:2026-2027-1", "sem:2025-2026-2"],
-      teacher:
-        teacherExamples.length > 0
-          ? teacherExamples
-          : ["teacher:杨华", "teacher:廖树林"],
+      cat: cats.map((v) => ({ raw: v, display: formatPrefixedToken("cat", v) })),
+      sem: sems.map((v) => ({ raw: v, display: formatPrefixedToken("sem", v) })),
+      teacher: teachers.map((v) => ({
+        raw: v,
+        display: formatPrefixedToken("teacher", v),
+      })),
     };
   }, [categoryStats, semesterStats, teacherStats]);
 
   const activeToken = useMemo(
-    () => getActiveSearchToken(keys, cursorPos),
-    [keys, cursorPos],
+    () => getActiveSearchToken(draftText, cursorPos),
+    [draftText, cursorPos],
   );
 
   const { mode, headerText, candidates } = useMemo((): {
@@ -154,11 +204,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     candidates: SearchCandidate[];
   } => {
     if (isRegexp) {
-      return {
-        mode: "none" as const,
-        headerText: "",
-        candidates: [] as SearchCandidate[],
-      };
+      return { mode: "none", headerText: "", candidates: [] };
     }
 
     const q = activeToken.query.trim().toLowerCase();
@@ -180,39 +226,49 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         });
 
       return {
-        mode: "prefix-value" as const,
-        headerText: q ? `分类匹配 (${matched.length})` : `按分类筛选 (${matched.length})`,
+        mode: "prefix-value",
+        headerText: q
+          ? `分类匹配 (${matched.length})`
+          : `按分类筛选 (${matched.length})`,
         candidates: matched.map((s) => ({
-          kind: "value" as const,
+          kind: "value",
           key: `cat:${s.name}`,
-          prefixKind: "cat" as const,
-          name: s.name,
+          prefixKind: "cat",
+          value: s.name,
+          displayLabel: s.name,
           count: s.count,
           muted: s.isUncategorized,
-          insertText: formatPrefixedToken("cat", s.name),
-          appendSpace: true,
         })),
       };
     }
 
     if (activeToken.prefixKind === "sem") {
-      const matched = semesterStats.filter(
-        (s) => !q || s.name.toLowerCase().includes(q),
-      );
+      const normalizedQ = normalizeSemesterInput(activeToken.query).toLowerCase();
+      const matched = semesterStats.filter((s) => {
+        if (!q) return true;
+        const pretty = formatSemesterDisplay(s.name).toLowerCase();
+        const compactPretty = pretty.replace(/\s+/g, "");
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(normalizedQ) ||
+          pretty.includes(q) ||
+          compactPretty.includes(q.replace(/\s+/g, ""))
+        );
+      });
 
       return {
-        mode: "prefix-value" as const,
+        mode: "prefix-value",
         headerText: q
           ? `学期匹配 (${matched.length})`
           : `按开课学期筛选 (${matched.length})`,
         candidates: matched.map((s) => ({
-          kind: "value" as const,
+          kind: "value",
           key: `sem:${s.name}`,
-          prefixKind: "sem" as const,
-          name: s.name,
+          prefixKind: "sem",
+          value: s.name,
+          displayLabel: formatSemesterDisplay(s.name),
+          secondaryLabel: s.name,
           count: s.count,
-          insertText: formatPrefixedToken("sem", s.name),
-          appendSpace: true,
         })),
       };
     }
@@ -232,62 +288,56 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
       const limited = matched.slice(0, MAX_TEACHER_CANDIDATES);
 
       return {
-        mode: "prefix-value" as const,
+        mode: "prefix-value",
         headerText:
           matched.length > MAX_TEACHER_CANDIDATES
             ? `按授课老师筛选（显示前 ${MAX_TEACHER_CANDIDATES} / 共 ${matched.length} 位）`
             : `按授课老师筛选 (${matched.length})`,
         candidates: limited.map((s) => ({
-          kind: "value" as const,
+          kind: "value",
           key: `teacher:${s.name}`,
-          prefixKind: "teacher" as const,
-          name: s.name,
+          prefixKind: "teacher",
+          value: s.name,
+          displayLabel: s.name,
           count: s.count,
-          insertText: formatPrefixedToken("teacher", s.name),
-          appendSpace: true,
         })),
       };
     }
 
     // Case 2: empty active token — show syntax guide with clickable examples
     if (!q) {
-      const prefixGuide: SearchCandidate[] = [
-        {
-          kind: "prefix",
-          key: "guide:cat",
-          prefixKind: "cat",
-          label: "cat:",
-          description: "按分类",
-          examples: syntaxExamples.cat,
-          insertText: "cat:",
-          appendSpace: false,
-        },
-        {
-          kind: "prefix",
-          key: "guide:sem",
-          prefixKind: "sem",
-          label: "sem:",
-          description: "按开课学期",
-          examples: syntaxExamples.sem,
-          insertText: "sem:",
-          appendSpace: false,
-        },
-        {
-          kind: "prefix",
-          key: "guide:teacher",
-          prefixKind: "teacher",
-          label: "teacher:",
-          description: "按授课老师（可简写 tea:）",
-          examples: syntaxExamples.teacher,
-          insertText: "teacher:",
-          appendSpace: false,
-        },
-      ];
-
       return {
-        mode: "guide" as const,
+        mode: "guide",
         headerText: "筛选语法",
-        candidates: prefixGuide,
+        candidates: [
+          {
+            kind: "prefix",
+            key: "guide:cat",
+            prefixKind: "cat",
+            label: "cat:",
+            description: "按分类",
+            examples: syntaxExamples.cat,
+            insertText: "cat:",
+          },
+          {
+            kind: "prefix",
+            key: "guide:sem",
+            prefixKind: "sem",
+            label: "sem:",
+            description: "按开课学期",
+            examples: syntaxExamples.sem,
+            insertText: "sem:",
+          },
+          {
+            kind: "prefix",
+            key: "guide:teacher",
+            prefixKind: "teacher",
+            label: "teacher:",
+            description: "按授课老师（可简写 tea:）",
+            examples: syntaxExamples.teacher,
+            insertText: "teacher:",
+          },
+        ],
       };
     }
 
@@ -303,7 +353,6 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         description: "按分类",
         examples: syntaxExamples.cat.slice(0, 1),
         insertText: "cat:",
-        appendSpace: false,
       });
     }
     if ("sem:".startsWith(q) || "semester:".startsWith(q)) {
@@ -315,7 +364,6 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         description: "按开课学期",
         examples: syntaxExamples.sem.slice(0, 1),
         insertText: "sem:",
-        appendSpace: false,
       });
     }
     if ("teacher:".startsWith(q) || "tea:".startsWith(q)) {
@@ -327,7 +375,6 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         description: "按授课老师",
         examples: syntaxExamples.teacher.slice(0, 1),
         insertText: "teacher:",
-        appendSpace: false,
       });
     }
 
@@ -349,16 +396,25 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         kind: "value",
         key: `cat:${s.name}`,
         prefixKind: "cat",
-        name: s.name,
+        value: s.name,
+        displayLabel: s.name,
         count: s.count,
         muted: s.isUncategorized,
-        insertText: formatPrefixedToken("cat", s.name),
-        appendSpace: true,
       });
     }
 
+    const normalizedQ = normalizeSemesterInput(activeToken.query).toLowerCase();
     const matchedSems = semesterStats
-      .filter((s) => s.name.toLowerCase().includes(q))
+      .filter((s) => {
+        const pretty = formatSemesterDisplay(s.name).toLowerCase();
+        const compactPretty = pretty.replace(/\s+/g, "");
+        return (
+          s.name.toLowerCase().includes(q) ||
+          s.name.toLowerCase().includes(normalizedQ) ||
+          pretty.includes(q) ||
+          compactPretty.includes(q.replace(/\s+/g, ""))
+        );
+      })
       .slice(0, 3);
 
     for (const s of matchedSems) {
@@ -366,10 +422,10 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         kind: "value",
         key: `sem:${s.name}`,
         prefixKind: "sem",
-        name: s.name,
+        value: s.name,
+        displayLabel: formatSemesterDisplay(s.name),
+        secondaryLabel: s.name,
         count: s.count,
-        insertText: formatPrefixedToken("sem", s.name),
-        appendSpace: true,
       });
     }
 
@@ -388,15 +444,14 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         kind: "value",
         key: `teacher:${s.name}`,
         prefixKind: "teacher",
-        name: s.name,
+        value: s.name,
+        displayLabel: s.name,
         count: s.count,
-        insertText: formatPrefixedToken("teacher", s.name),
-        appendSpace: true,
       });
     }
 
     return {
-      mode: "suggest" as const,
+      mode: "suggest",
       headerText: "快速筛选建议",
       candidates: items,
     };
@@ -408,6 +463,22 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     teacherStats,
     syntaxExamples,
   ]);
+
+  const livePrefixValidation = useMemo(() => {
+    if (
+      activeToken.prefixKind === null ||
+      !activeToken.query.trim() ||
+      candidates.length > 0
+    ) {
+      return null;
+    }
+    return validateFilterToken(
+      activeToken.prefixKind,
+      activeToken.query,
+      searchIndexSets,
+      isDataLoaded,
+    );
+  }, [activeToken, candidates.length, searchIndexSets, isDataLoaded]);
 
   const showPopper =
     enabled &&
@@ -423,47 +494,159 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         ? 0
         : -1;
 
-  const insertTokenText = (
-    insertText: string,
-    appendSpace: boolean,
-    keepOpen: boolean,
-  ) => {
-    const { nextValue, nextCursor } = replaceSearchToken(
-      keys,
-      activeToken.start,
-      activeToken.end,
-      insertText,
-      appendSpace,
-    );
-
-    searchDispatch({ type: "SET_KEYS", payload: nextValue });
-    setCursorPos(nextCursor);
-    setManualActiveIndex(null);
-    setOpen(keepOpen);
-
+  const focusInputAt = (pos: number) => {
     requestAnimationFrame(() => {
       const el = inputRef.current;
       if (el) {
         el.focus();
-        el.setSelectionRange(nextCursor, nextCursor);
+        el.setSelectionRange(pos, pos);
       }
     });
   };
 
+  /** Removes the active token span from draftText and commits it as a badge. */
+  const commitBadgeFromActiveSpan = (
+    kind: SearchPrefixKind,
+    rawValue: string,
+    keepOpen = false,
+  ) => {
+    const canonical = kind === "sem" ? normalizeSemesterInput(rawValue) : rawValue.trim();
+    const before = draftText.slice(0, activeToken.start).trimEnd();
+    const after = draftText.slice(activeToken.end).trimStart();
+    const nextDraft = before && after ? `${before} ${after}` : before || after;
+
+    const nextTokens = mergeUniqueTokens(committedTokens, [
+      { kind, value: canonical },
+    ]);
+    commitState(nextTokens, nextDraft);
+    setCursorPos(nextDraft.length);
+    setManualActiveIndex(null);
+    setOpen(keepOpen);
+    focusInputAt(nextDraft.length);
+  };
+
+  const insertPrefixIntoDraft = (prefixText: string) => {
+    const { nextValue, nextCursor } = replaceSearchToken(
+      draftText,
+      activeToken.start,
+      activeToken.end,
+      prefixText,
+      false,
+    );
+    commitState(committedTokens, nextValue);
+    setCursorPos(nextCursor);
+    setManualActiveIndex(null);
+    setOpen(true);
+    focusInputAt(nextCursor);
+  };
+
   const applyCandidate = (item: SearchCandidate) => {
-    insertTokenText(item.insertText, item.appendSpace, item.kind === "prefix");
+    if (item.kind === "prefix") {
+      insertPrefixIntoDraft(item.insertText);
+    } else {
+      commitBadgeFromActiveSpan(item.prefixKind, item.value, false);
+    }
+  };
+
+  const handleRemoveChip = (index: number) => {
+    const nextTokens = committedTokens.filter((_, i) => i !== index);
+    commitState(nextTokens, draftText);
+    focusInputAt(draftText.length);
+  };
+
+  const handleEditChip = (index: number) => {
+    const target = committedTokens[index];
+    if (!target) return;
+    const nextTokens = committedTokens.filter((_, i) => i !== index);
+    const editableText = formatPrefixedToken(target.kind, target.value);
+    const trimmedDraft = draftText.trim();
+    const nextDraft = trimmedDraft
+      ? `${trimmedDraft} ${editableText}`
+      : editableText;
+    commitState(nextTokens, nextDraft);
+    setCursorPos(nextDraft.length);
+    setFocused(true);
+    setOpen(true);
+    setManualActiveIndex(null);
+    focusInputAt(nextDraft.length);
+  };
+
+  const promoteDraftTokens = (text: string, commitTrailing: boolean) => {
+    const { extracted, remainingDraft } = extractPrefixTokens(
+      text,
+      commitTrailing,
+    );
+    if (extracted.length > 0) {
+      const nextTokens = mergeUniqueTokens(committedTokens, extracted);
+      commitState(nextTokens, remainingDraft);
+      setCursorPos(remainingDraft.length);
+      return true;
+    }
+    return false;
+  };
+
+  const handleDraftChange = (val: string, selStart: number | null) => {
+    if (isRegexp) {
+      searchDispatch({ type: "SET_KEYS", payload: val });
+      return;
+    }
+
+    if (!isComposingRef.current) {
+      const { extracted, remainingDraft } = extractPrefixTokens(val, false);
+      if (extracted.length > 0) {
+        const nextTokens = mergeUniqueTokens(committedTokens, extracted);
+        commitState(nextTokens, remainingDraft);
+        setCursorPos(remainingDraft.length);
+        setManualActiveIndex(null);
+        setOpen(true);
+        focusInputAt(remainingDraft.length);
+        return;
+      }
+    }
+
+    commitState(committedTokens, val);
+    setCursorPos(selStart ?? val.length);
+    setManualActiveIndex(null);
+    setOpen(true);
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!showPopper) return;
+    if (isRegexp) return;
 
-    if (e.key === "Escape") {
+    // Backspace at position 0 removes the last committed chip (SMS address bar UX)
+    if (e.key === "Backspace" && committedTokens.length > 0) {
+      const el = e.currentTarget;
+      if (
+        (el.selectionStart ?? 0) === 0 &&
+        (el.selectionEnd ?? 0) === 0 &&
+        !isComposingRef.current
+      ) {
+        e.preventDefault();
+        handleRemoveChip(committedTokens.length - 1);
+        return;
+      }
+    }
+
+    if (e.key === "Escape" && showPopper) {
       setOpen(false);
       setManualActiveIndex(null);
       return;
     }
 
-    if (candidates.length === 0) return;
+    if (e.key === "Enter" && !isComposingRef.current) {
+      if (showPopper && effectiveActiveIndex >= 0 && candidates[effectiveActiveIndex]) {
+        e.preventDefault();
+        applyCandidate(candidates[effectiveActiveIndex]);
+        return;
+      }
+      if (promoteDraftTokens(draftText, true)) {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+    }
+
+    if (!showPopper || candidates.length === 0) return;
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -483,9 +666,6 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
       const targetIdx = effectiveActiveIndex >= 0 ? effectiveActiveIndex : 0;
       e.preventDefault();
       applyCandidate(candidates[targetIdx]);
-    } else if (e.key === "Enter" && effectiveActiveIndex >= 0) {
-      e.preventDefault();
-      applyCandidate(candidates[effectiveActiveIndex]);
     }
   };
 
@@ -496,10 +676,16 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
 
   const isLight = theme.palette.mode === "light";
   const lifted = focused || showPopper;
+  const hasAnyContent = isRegexp
+    ? keys.length > 0
+    : committedTokens.length > 0 || draftText.length > 0;
 
   return (
     <ClickAwayListener
       onClickAway={() => {
+        if (!isRegexp && draftText.trim()) {
+          promoteDraftTokens(draftText, true);
+        }
         setFocused(false);
         setOpen(false);
         setManualActiveIndex(null);
@@ -512,12 +698,17 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         {/* Material Design 2 Search Bar: flat & bordered at rest, elevates on focus */}
         <Paper
           elevation={lifted ? 4 : 0}
+          onClick={() => {
+            inputRef.current?.focus();
+          }}
           sx={{
             display: "flex",
             alignItems: "center",
-            height: 44,
+            minHeight: 44,
             px: 1.5,
+            py: 0.5,
             gap: 1,
+            cursor: "text",
             borderRadius: showPopper ? "8px 8px 0 0" : "8px",
             border: "1px solid",
             borderColor: lifted
@@ -565,58 +756,161 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
             }}
           />
 
-          <InputBase
-            inputRef={inputRef}
-            fullWidth
-            value={keys}
-            placeholder={
-              isRegexp
-                ? "输入正则表达式"
-                : "搜索课程，支持 cat: / sem: / teacher:"
-            }
-            inputProps={{ "aria-label": "搜索课程" }}
+          {/* Tokenized badges + inline text input */}
+          <Box
             sx={{
-              fontSize: "0.95rem",
-              lineHeight: 1.4,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 0.5,
+              flex: 1,
+              minWidth: 0,
             }}
-            onFocus={(e) => {
-              setFocused(true);
-              setOpen(true);
-              syncCursor(e.target as HTMLInputElement);
-            }}
-            onClick={(e) => {
-              setFocused(true);
-              setOpen(true);
-              syncCursor(e.target as HTMLInputElement);
-            }}
-            onKeyUp={(e) => {
-              if (
-                e.key !== "ArrowDown" &&
-                e.key !== "ArrowUp" &&
-                e.key !== "Enter" &&
-                e.key !== "Escape"
-              ) {
-                syncCursor(e.target as HTMLInputElement);
-              }
-            }}
-            onKeyDown={handleKeyDown}
-            onChange={(e) => {
-              const val = e.target.value;
-              searchDispatch({ type: "SET_KEYS", payload: val });
-              setCursorPos(e.target.selectionStart ?? val.length);
-              setManualActiveIndex(null);
-              setOpen(true);
-            }}
-          />
+          >
+            {!isRegexp &&
+              committedTokens.map((token, idx) => {
+                const validation = validateFilterToken(
+                  token.kind,
+                  token.value,
+                  searchIndexSets,
+                  isDataLoaded,
+                );
+                const tooltipTitle = validation.valid
+                  ? `${validation.rawTooltip}（点击编辑）`
+                  : `${validation.errorMessage}（点击修改）`;
 
-          {keys.length > 0 && (
+                return (
+                  <Tooltip key={`${token.kind}:${token.value}`} title={tooltipTitle}>
+                    <Chip
+                      size="small"
+                      icon={
+                        validation.valid ? (
+                          <PrefixIcon
+                            kind={token.kind}
+                            size={15}
+                            color={
+                              isLight
+                                ? theme.palette.primary.dark
+                                : theme.palette.primary.light
+                            }
+                          />
+                        ) : (
+                          <ErrorOutlineIcon sx={{ fontSize: 15 }} />
+                        )
+                      }
+                      label={validation.displayLabel}
+                      color={validation.valid ? "default" : "error"}
+                      variant={validation.valid ? "filled" : "outlined"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleEditChip(idx);
+                      }}
+                      onDelete={(e) => {
+                        e.stopPropagation();
+                        handleRemoveChip(idx);
+                      }}
+                      sx={{
+                        height: 26,
+                        borderRadius: "6px",
+                        fontSize: "0.8rem",
+                        maxWidth: "100%",
+                        ...(validation.valid
+                          ? {
+                              bgcolor: isLight
+                                ? "rgba(25, 118, 210, 0.1)"
+                                : "rgba(66, 165, 245, 0.18)",
+                              color: isLight
+                                ? theme.palette.primary.dark
+                                : theme.palette.primary.light,
+                              "& .MuiChip-deleteIcon": {
+                                color: isLight
+                                  ? "rgba(21, 101, 192, 0.55)"
+                                  : "rgba(144, 202, 249, 0.65)",
+                                "&:hover": {
+                                  color: isLight
+                                    ? theme.palette.primary.dark
+                                    : theme.palette.primary.light,
+                                },
+                              },
+                            }
+                          : {
+                              bgcolor: isLight
+                                ? "rgba(211, 47, 47, 0.06)"
+                                : "rgba(244, 67, 54, 0.12)",
+                            }),
+                      }}
+                    />
+                  </Tooltip>
+                );
+              })}
+
+            <InputBase
+              inputRef={inputRef}
+              value={isRegexp ? keys : draftText}
+              placeholder={
+                isRegexp
+                  ? "输入正则表达式"
+                  : committedTokens.length > 0
+                    ? "继续输入关键词或前缀..."
+                    : "搜索课程，支持 cat: / sem: / teacher:"
+              }
+              inputProps={{ "aria-label": "搜索课程" }}
+              sx={{
+                flex: "1 1 120px",
+                minWidth: 96,
+                fontSize: "0.95rem",
+                lineHeight: 1.4,
+                py: 0.25,
+              }}
+              onFocus={(e) => {
+                setFocused(true);
+                setOpen(true);
+                syncCursor(e.target as HTMLInputElement);
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setFocused(true);
+                setOpen(true);
+                syncCursor(e.target as HTMLInputElement);
+              }}
+              onCompositionStart={() => {
+                isComposingRef.current = true;
+              }}
+              onCompositionEnd={(e) => {
+                isComposingRef.current = false;
+                if (!isRegexp) {
+                  const val = (e.target as HTMLInputElement).value;
+                  handleDraftChange(val, (e.target as HTMLInputElement).selectionStart);
+                }
+              }}
+              onKeyUp={(e) => {
+                if (
+                  e.key !== "ArrowDown" &&
+                  e.key !== "ArrowUp" &&
+                  e.key !== "Enter" &&
+                  e.key !== "Escape"
+                ) {
+                  syncCursor(e.target as HTMLInputElement);
+                }
+              }}
+              onKeyDown={handleKeyDown}
+              onChange={(e) =>
+                handleDraftChange(e.target.value, e.target.selectionStart)
+              }
+            />
+          </Box>
+
+          {hasAnyContent && (
             <Tooltip title="清空">
               <IconButton
                 size="small"
-                onClick={() => {
-                  searchDispatch({ type: "SET_KEYS", payload: "" });
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setCommittedTokens([]);
+                  setDraftText("");
                   setCursorPos(0);
                   setManualActiveIndex(null);
+                  searchDispatch({ type: "SET_KEYS", payload: "" });
                   inputRef.current?.focus();
                 }}
                 aria-label="清空搜索"
@@ -626,12 +920,27 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
             </Tooltip>
           )}
 
-          <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
+          <Divider orientation="vertical" flexItem sx={{ my: 0.75 }} />
 
           <Tooltip title={isRegexp ? "正则搜索已开启" : "开启正则搜索"}>
             <IconButton
               size="small"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isRegexp) {
+                  // Switching back from regex mode: re-parse committed chips
+                  const { extracted, remainingDraft } = extractPrefixTokens(
+                    keys,
+                    true,
+                  );
+                  setCommittedTokens(extracted);
+                  setDraftText(remainingDraft);
+                  setCursorPos(remainingDraft.length);
+                } else {
+                  // Switching to regex mode: promote nothing, keep full raw string
+                  const full = serializeSearchTokens(committedTokens, draftText);
+                  searchDispatch({ type: "SET_KEYS", payload: full });
+                }
                 searchDispatch({ type: "TOGGLE_REGEXP" });
                 setManualActiveIndex(null);
               }}
@@ -699,9 +1008,33 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
             </Box>
 
             {candidates.length === 0 ? (
-              <Box sx={{ px: 2, py: 2 }}>
-                <Typography variant="body2" color="text.secondary">
-                  未找到包含 “{activeToken.query}” 的匹配项
+              <Box
+                sx={{
+                  px: 2,
+                  py: 1.5,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                }}
+              >
+                <ErrorOutlineIcon
+                  fontSize="small"
+                  color={
+                    livePrefixValidation && !livePrefixValidation.valid
+                      ? "error"
+                      : "disabled"
+                  }
+                />
+                <Typography
+                  variant="body2"
+                  color={
+                    livePrefixValidation && !livePrefixValidation.valid
+                      ? "error.main"
+                      : "text.secondary"
+                  }
+                >
+                  {livePrefixValidation?.errorMessage ??
+                    `未找到包含 “${activeToken.query}” 的匹配项`}
                 </Typography>
               </Box>
             ) : (
@@ -779,14 +1112,18 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                           >
                             {item.examples.map((ex) => (
                               <Chip
-                                key={ex}
-                                label={ex}
+                                key={ex.display}
+                                label={ex.display}
                                 size="small"
                                 variant="outlined"
                                 onMouseDown={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
-                                  insertTokenText(ex, true, false);
+                                  commitBadgeFromActiveSpan(
+                                    item.prefixKind,
+                                    ex.raw,
+                                    false,
+                                  );
                                 }}
                                 sx={{
                                   height: 22,
@@ -814,25 +1151,28 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                             />
                             <Typography
                               variant="body2"
-                              sx={{
-                                fontFamily: "monospace",
-                                color: "primary.main",
-                                flexShrink: 0,
-                              }}
-                            >
-                              {item.prefixKind}:
-                            </Typography>
-                            <Typography
-                              variant="body2"
                               noWrap
                               sx={{
+                                fontWeight: item.secondaryLabel ? 500 : 400,
                                 color: item.muted
                                   ? "text.secondary"
                                   : "text.primary",
                               }}
                             >
-                              {item.name}
+                              {item.displayLabel}
                             </Typography>
+                            {item.secondaryLabel && (
+                              <Typography
+                                variant="caption"
+                                sx={{
+                                  fontFamily: "monospace",
+                                  color: "text.disabled",
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {item.secondaryLabel}
+                              </Typography>
+                            )}
                           </Box>
                           <Typography
                             variant="caption"
@@ -865,29 +1205,47 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                   <Typography variant="caption" color="text.secondary">
                     组合示例：
                   </Typography>
-                  {[
-                    `CS ${syntaxExamples.sem[0]}`,
-                    `${syntaxExamples.cat[0]} ${syntaxExamples.sem[0]}`,
-                  ].map((combo) => (
-                    <Chip
-                      key={combo}
-                      label={combo}
-                      size="small"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        searchDispatch({ type: "SET_KEYS", payload: `${combo} ` });
-                        setCursorPos(combo.length + 1);
-                        setOpen(false);
-                        requestAnimationFrame(() => inputRef.current?.focus());
-                      }}
-                      sx={{
-                        height: 22,
-                        fontFamily: "monospace",
-                        fontSize: "0.72rem",
-                        cursor: "pointer",
-                      }}
-                    />
-                  ))}
+                  <Chip
+                    label={`CS ${syntaxExamples.sem[0].display}`}
+                    size="small"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const nextTokens: CommittedSearchToken[] = [
+                        { kind: "sem", value: syntaxExamples.sem[0].raw },
+                      ];
+                      commitState(nextTokens, "CS");
+                      setCursorPos(2);
+                      setOpen(false);
+                      focusInputAt(2);
+                    }}
+                    sx={{
+                      height: 22,
+                      fontFamily: "monospace",
+                      fontSize: "0.72rem",
+                      cursor: "pointer",
+                    }}
+                  />
+                  <Chip
+                    label={`${syntaxExamples.cat[0].display} ${syntaxExamples.sem[0].display}`}
+                    size="small"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const nextTokens: CommittedSearchToken[] = [
+                        { kind: "cat", value: syntaxExamples.cat[0].raw },
+                        { kind: "sem", value: syntaxExamples.sem[0].raw },
+                      ];
+                      commitState(nextTokens, "");
+                      setCursorPos(0);
+                      setOpen(false);
+                      focusInputAt(0);
+                    }}
+                    sx={{
+                      height: 22,
+                      fontFamily: "monospace",
+                      fontSize: "0.72rem",
+                      cursor: "pointer",
+                    }}
+                  />
                 </Box>
               </>
             )}

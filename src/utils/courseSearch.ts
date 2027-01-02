@@ -41,6 +41,19 @@ export interface ActiveSearchToken {
   query: string;
 }
 
+export interface CommittedSearchToken {
+  kind: SearchPrefixKind;
+  value: string;
+}
+
+export interface FilterTokenValidation {
+  valid: boolean;
+  canonicalValue: string;
+  displayLabel: string;
+  rawTooltip: string;
+  errorMessage?: string;
+}
+
 const PREFIX_PATTERNS: { kind: SearchPrefixKind; re: RegExp }[] = [
   { kind: "cat", re: /^(?:cat|category|类|类别)[:：](.*)$/i },
   { kind: "sem", re: /^(?:sem|semester|学期)[:：](.*)$/i },
@@ -58,6 +71,205 @@ function getCourseSemesters(course: Course): string[] {
   }
   const latest = course.latest_semester?.trim();
   return latest ? [latest] : [];
+}
+
+/**
+ * Normalizes friendly semester shorthands into canonical `YYYY-YYYY-T` form:
+ * - `2026秋` / `2026 秋` / `2026秋季` -> `2026-2027-1`
+ * - `2027春` / `2027 春` / `2027春季` -> `2026-2027-2`
+ * - `2027夏` / `2027 夏` / `2027夏季` -> `2026-2027-3`
+ */
+export function normalizeSemesterInput(raw: string): string {
+  const trimmed = raw.trim();
+  const zhMatch = trimmed.match(/^(\d{4})\s*([秋春夏])(?:季)?$/);
+  if (zhMatch) {
+    const year = Number(zhMatch[1]);
+    const season = zhMatch[2];
+    if (season === "秋") return `${year}-${year + 1}-1`;
+    if (season === "春") return `${year - 1}-${year}-2`;
+    if (season === "夏") return `${year - 1}-${year}-3`;
+  }
+  return trimmed;
+}
+
+/**
+ * Formats canonical semester codes into concise human-friendly labels:
+ * - `2026-2027-1` -> `2026 秋`
+ * - `2026-2027-2` -> `2027 春`
+ * - `2026-2027-3` -> `2027 夏`
+ * - `2026-2027` -> `2026-2027 学年`
+ */
+export function formatSemesterDisplay(raw: string): string {
+  const normalized = normalizeSemesterInput(raw);
+  const full = normalized.match(/^(\d{4})-(\d{4})-([123])$/);
+  if (full) {
+    const startYear = Number(full[1]);
+    const endYear = Number(full[2]);
+    const term = full[3];
+    if (endYear === startYear + 1) {
+      if (term === "1") return `${startYear} 秋`;
+      if (term === "2") return `${endYear} 春`;
+      return `${endYear} 夏`;
+    }
+  }
+  const yearRange = normalized.match(/^(\d{4})-(\d{4})$/);
+  if (yearRange && Number(yearRange[2]) === Number(yearRange[1]) + 1) {
+    return `${yearRange[1]}-${yearRange[2]} 学年`;
+  }
+  return normalized;
+}
+
+/**
+ * Validates a structured filter token (`cat:` / `sem:` / `teacher:`) both
+ * syntactically and against the loaded course catalog.
+ */
+export function validateFilterToken(
+  kind: SearchPrefixKind,
+  rawValue: string,
+  indexSets: CourseSearchIndexSets,
+  isDataLoaded: boolean,
+): FilterTokenValidation {
+  const trimmed = rawValue.trim();
+
+  if (kind === "sem") {
+    const canonical = normalizeSemesterInput(trimmed);
+    const displayLabel = formatSemesterDisplay(canonical);
+    const rawTooltip =
+      displayLabel !== canonical
+        ? `学期：${canonical}`
+        : `学期：${displayLabel}`;
+
+    // Syntactic check for full `YYYY-YYYY-T` or `YYYY-YYYY` forms
+    const fullLike = canonical.match(/^(\d{4})-(\d{4})-(\d+)$/);
+    if (fullLike) {
+      const start = Number(fullLike[1]);
+      const end = Number(fullLike[2]);
+      const term = fullLike[3];
+      if (end !== start + 1 || !["1", "2", "3"].includes(term)) {
+        return {
+          valid: false,
+          canonicalValue: canonical,
+          displayLabel: canonical,
+          rawTooltip,
+          errorMessage: `学期格式无效（应如 2026-2027-1 或 2026秋）`,
+        };
+      }
+    }
+
+    const rangeLike = canonical.match(/^(\d{4})-(\d{4})$/);
+    if (rangeLike && Number(rangeLike[2]) !== Number(rangeLike[1]) + 1) {
+      return {
+        valid: false,
+        canonicalValue: canonical,
+        displayLabel: canonical,
+        rawTooltip,
+        errorMessage: `学年范围无效（应为连续两年，如 2026-2027）`,
+      };
+    }
+
+    // Reject obviously malformed semester tokens (must contain digits)
+    if (!/\d/.test(canonical)) {
+      return {
+        valid: false,
+        canonicalValue: canonical,
+        displayLabel: canonical,
+        rawTooltip,
+        errorMessage: `学期格式无效（应如 2026-2027-1 或 2026秋）`,
+      };
+    }
+
+    if (isDataLoaded) {
+      const lower = canonical.toLowerCase();
+      let matched = false;
+      for (const s of indexSets.semestersLower) {
+        if (s === lower || s.includes(lower)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        return {
+          valid: false,
+          canonicalValue: canonical,
+          displayLabel,
+          rawTooltip,
+          errorMessage: `未找到匹配 “${trimmed}” 的开课学期`,
+        };
+      }
+    }
+
+    return {
+      valid: true,
+      canonicalValue: canonical,
+      displayLabel,
+      rawTooltip,
+    };
+  }
+
+  if (kind === "cat") {
+    const rawTooltip = `分类：${trimmed}`;
+    if (trimmed === UNCATEGORIZED_LABEL) {
+      return {
+        valid: true,
+        canonicalValue: trimmed,
+        displayLabel: trimmed,
+        rawTooltip,
+      };
+    }
+    if (isDataLoaded) {
+      const lower = trimmed.toLowerCase();
+      let matched = false;
+      for (const c of indexSets.categoriesLower) {
+        if (c === lower || c.includes(lower)) {
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        return {
+          valid: false,
+          canonicalValue: trimmed,
+          displayLabel: trimmed,
+          rawTooltip,
+          errorMessage: `未找到匹配 “${trimmed}” 的分类`,
+        };
+      }
+    }
+    return {
+      valid: true,
+      canonicalValue: trimmed,
+      displayLabel: trimmed,
+      rawTooltip,
+    };
+  }
+
+  // teacher
+  const rawTooltip = `老师：${trimmed}`;
+  if (isDataLoaded) {
+    const lower = trimmed.toLowerCase();
+    let matched = false;
+    for (const t of indexSets.teachersLower) {
+      if (t === lower || t.includes(lower)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      return {
+        valid: false,
+        canonicalValue: trimmed,
+        displayLabel: trimmed,
+        rawTooltip,
+        errorMessage: `未找到匹配 “${trimmed}” 的授课老师`,
+      };
+    }
+  }
+  return {
+    valid: true,
+    canonicalValue: trimmed,
+    displayLabel: trimmed,
+    rawTooltip,
+  };
 }
 
 /**
@@ -153,6 +365,7 @@ interface RawTokenSpan {
   start: number;
   end: number;
   raw: string;
+  hasUnclosedQuote: boolean;
 }
 
 /**
@@ -186,7 +399,12 @@ function scanTokens(input: string): RawTokenSpan[] {
       }
     }
 
-    tokens.push({ start, end: i, raw: input.slice(start, i) });
+    tokens.push({
+      start,
+      end: i,
+      raw: input.slice(start, i),
+      hasUnclosedQuote: quote !== null,
+    });
   }
 
   return tokens;
@@ -207,12 +425,62 @@ function stripQuotes(value: string): string {
   return trimmed;
 }
 
-function matchPrefix(raw: string): { kind: SearchPrefixKind; rest: string } | null {
+function matchPrefix(
+  raw: string,
+): { kind: SearchPrefixKind; rest: string } | null {
   for (const p of PREFIX_PATTERNS) {
     const m = raw.match(p.re);
     if (m) return { kind: p.kind, rest: m[1] };
   }
   return null;
+}
+
+/**
+ * Extracts completed prefix tokens from a draft input string into structured
+ * chips while preserving remaining plain text.
+ * - When `commitTrailing` is false: only tokens followed by whitespace are promoted.
+ * - When `commitTrailing` is true: all non-empty prefix tokens (including at end) are promoted.
+ */
+export function extractPrefixTokens(
+  input: string,
+  commitTrailing: boolean,
+): { extracted: CommittedSearchToken[]; remainingDraft: string } {
+  const tokens = scanTokens(input);
+  const extracted: CommittedSearchToken[] = [];
+  const keepSpans: RawTokenSpan[] = [];
+
+  for (const tok of tokens) {
+    const matched = matchPrefix(tok.raw);
+    const hasTrailingSpace = tok.end < input.length && /\s/.test(input[tok.end]);
+    const shouldPromote =
+      matched !== null &&
+      !tok.hasUnclosedQuote &&
+      (commitTrailing || hasTrailingSpace);
+
+    if (shouldPromote) {
+      const val = stripQuotes(matched.rest);
+      if (val) {
+        const canonical =
+          matched.kind === "sem" ? normalizeSemesterInput(val) : val;
+        extracted.push({ kind: matched.kind, value: canonical });
+        continue;
+      }
+    }
+
+    keepSpans.push(tok);
+  }
+
+  if (extracted.length === 0) {
+    return { extracted: [], remainingDraft: input };
+  }
+
+  const hadTrailingSpace = /\s$/.test(input);
+  let remaining = keepSpans.map((s) => s.raw).join(" ");
+  if (remaining && hadTrailingSpace && !commitTrailing) {
+    remaining += " ";
+  }
+
+  return { extracted, remainingDraft: remaining };
 }
 
 export function parseCourseSearchQuery(input: string): ParsedCourseSearch {
@@ -227,8 +495,9 @@ export function parseCourseSearchQuery(input: string): ParsedCourseSearch {
       const val = stripQuotes(matched.rest);
       if (!val) continue;
       if (matched.kind === "cat") categoryTerms.push(val);
-      else if (matched.kind === "sem") semesterTerms.push(val);
-      else if (matched.kind === "teacher") teacherTerms.push(val);
+      else if (matched.kind === "sem") {
+        semesterTerms.push(normalizeSemesterInput(val));
+      } else if (matched.kind === "teacher") teacherTerms.push(val);
     } else {
       const val = stripQuotes(token.raw);
       if (val) keywords.push(val.toLowerCase());
@@ -391,6 +660,16 @@ export function formatPrefixedToken(
   value: string,
 ): string {
   return /\s/.test(value) ? `${prefix}:"${value}"` : `${prefix}:${value}`;
+}
+
+export function serializeSearchTokens(
+  tokens: CommittedSearchToken[],
+  draft: string,
+): string {
+  const parts = tokens.map((t) => formatPrefixedToken(t.kind, t.value));
+  const trimmedDraft = draft.trimStart();
+  if (trimmedDraft) parts.push(trimmedDraft);
+  return parts.join(" ");
 }
 
 export function replaceSearchToken(
