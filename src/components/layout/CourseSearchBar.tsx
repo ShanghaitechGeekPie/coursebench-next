@@ -28,6 +28,7 @@ import { useSearch, useSearchDispatch } from "@/contexts/SearchContext";
 import {
   buildCategoryStats,
   buildCourseSearchIndexSets,
+  buildSeasonStats,
   buildSemesterStats,
   buildTeacherStats,
   extractPrefixTokens,
@@ -35,6 +36,7 @@ import {
   formatSemesterDisplay,
   getActiveSearchToken,
   normalizeSemesterInput,
+  parseSemesterSeason,
   replaceSearchToken,
   serializeSearchTokens,
   validateFilterToken,
@@ -158,6 +160,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
   const courses = useMemo(() => data?.data ?? [], [data]);
   const isDataLoaded = courses.length > 0;
   const categoryStats = useMemo(() => buildCategoryStats(courses), [courses]);
+  const seasonStats = useMemo(() => buildSeasonStats(courses), [courses]);
   const semesterStats = useMemo(() => buildSemesterStats(courses), [courses]);
   const teacherStats = useMemo(() => buildTeacherStats(courses), [courses]);
   const searchIndexSets = useMemo(
@@ -184,8 +187,11 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     const teacherValues = teacherStats.slice(0, 2).map((s) => s.name);
 
     const cats = catValues.length > 0 ? catValues : ["专业选修", "专业必修"];
-    const sems =
-      semValues.length > 0 ? semValues : ["2026-2027-1", "2025-2026-2"];
+    const sems = [
+      semValues[0] ?? "2026-2027-1",
+      "秋",
+      "春",
+    ];
     const teachers =
       teacherValues.length > 0 ? teacherValues : ["杨华", "廖树林"];
 
@@ -250,8 +256,24 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
 
     if (activeToken.prefixKind === "sem") {
       const normalizedQ = normalizeSemesterInput(activeToken.query).toLowerCase();
-      const matched = semesterStats.filter((s) => {
+      const seasonCodeQ = parseSemesterSeason(activeToken.query);
+
+      const matchedSeasons = seasonStats.filter((s) => {
         if (!q) return true;
+        if (seasonCodeQ) return s.code === seasonCodeQ;
+        return (
+          s.value.includes(q) ||
+          s.displayLabel.toLowerCase().includes(q) ||
+          s.secondaryLabel.toLowerCase().includes(q) ||
+          (s.code === "1" && ("fall".startsWith(q) || "autumn".startsWith(q))) ||
+          (s.code === "2" && "spring".startsWith(q)) ||
+          (s.code === "3" && "summer".startsWith(q))
+        );
+      });
+
+      const matchedSems = semesterStats.filter((s) => {
+        if (!q) return true;
+        if (seasonCodeQ) return s.name.endsWith(`-${seasonCodeQ}`);
         const pretty = formatSemesterDisplay(s.name).toLowerCase();
         const compactPretty = pretty.replace(/\s+/g, "");
         return (
@@ -262,20 +284,34 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         );
       });
 
+      const seasonCandidates: SearchCandidate[] = matchedSeasons.map((s) => ({
+        kind: "value",
+        key: `sem:season:${s.value}`,
+        prefixKind: "sem",
+        value: s.value,
+        displayLabel: s.displayLabel,
+        secondaryLabel: s.secondaryLabel,
+        count: s.count,
+      }));
+
+      const semCandidates: SearchCandidate[] = matchedSems.map((s) => ({
+        kind: "value",
+        key: `sem:${s.name}`,
+        prefixKind: "sem",
+        value: s.name,
+        displayLabel: formatSemesterDisplay(s.name),
+        secondaryLabel: s.name,
+        count: s.count,
+      }));
+
+      const allMatched = [...seasonCandidates, ...semCandidates];
+
       return {
         mode: "prefix-value",
         headerText: q
-          ? `学期匹配 (${matched.length})`
-          : `按开课学期筛选 (${matched.length})`,
-        candidates: matched.map((s) => ({
-          kind: "value",
-          key: `sem:${s.name}`,
-          prefixKind: "sem",
-          value: s.name,
-          displayLabel: formatSemesterDisplay(s.name),
-          secondaryLabel: s.name,
-          count: s.count,
-        })),
+          ? `学期匹配 (${allMatched.length})`
+          : `按开课学期筛选（支持春/秋/夏或具体学期）`,
+        candidates: allMatched,
       };
     }
 
@@ -410,8 +446,31 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     }
 
     const normalizedQ = normalizeSemesterInput(activeToken.query).toLowerCase();
+    const seasonCodeQ = parseSemesterSeason(activeToken.query);
+
+    const matchedSeasons = seasonStats.filter((s) => {
+      if (seasonCodeQ) return s.code === seasonCodeQ;
+      return (
+        s.displayLabel.toLowerCase().includes(q) ||
+        s.secondaryLabel.toLowerCase().includes(q)
+      );
+    });
+
+    for (const s of matchedSeasons) {
+      items.push({
+        kind: "value",
+        key: `sem:season:${s.value}`,
+        prefixKind: "sem",
+        value: s.value,
+        displayLabel: s.displayLabel,
+        secondaryLabel: s.secondaryLabel,
+        count: s.count,
+      });
+    }
+
     const matchedSems = semesterStats
       .filter((s) => {
+        if (seasonCodeQ) return false;
         const pretty = formatSemesterDisplay(s.name).toLowerCase();
         const compactPretty = pretty.replace(/\s+/g, "");
         return (
@@ -465,6 +524,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     isRegexp,
     activeToken,
     categoryStats,
+    seasonStats,
     semesterStats,
     teacherStats,
     syntaxExamples,

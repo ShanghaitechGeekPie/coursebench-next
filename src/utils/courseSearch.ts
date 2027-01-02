@@ -73,15 +73,73 @@ function getCourseSemesters(course: Course): string[] {
   return latest ? [latest] : [];
 }
 
+export interface SeasonStat {
+  code: "1" | "2" | "3";
+  value: "秋" | "春" | "夏";
+  displayLabel: string;
+  secondaryLabel: string;
+  count: number;
+}
+
+const SEASON_META: Record<
+  "1" | "2" | "3",
+  {
+    value: "秋" | "春" | "夏";
+    displayLabel: string;
+    secondaryLabel: string;
+    aliases: string[];
+  }
+> = {
+  "1": {
+    value: "秋",
+    displayLabel: "秋学期",
+    secondaryLabel: "所有秋季学期",
+    aliases: ["秋", "秋季", "秋学期", "秋季学期", "fall", "autumn"],
+  },
+  "2": {
+    value: "春",
+    displayLabel: "春学期",
+    secondaryLabel: "所有春季学期",
+    aliases: ["春", "春季", "春学期", "春季学期", "spring"],
+  },
+  "3": {
+    value: "夏",
+    displayLabel: "夏学期",
+    secondaryLabel: "所有夏季学期",
+    aliases: ["夏", "夏季", "夏学期", "夏季学期", "summer"],
+  },
+};
+
 /**
- * Normalizes friendly semester shorthands into canonical `YYYY-YYYY-T` form:
+ * Parses a year-agnostic season token (`秋` / `春` / `夏` / `秋学期` / `fall` etc.)
+ * into its ELRC term suffix `"1" | "2" | "3"`.
+ */
+export function parseSemesterSeason(raw: string): "1" | "2" | "3" | null {
+  const normalized = raw.trim().toLowerCase().replace(/\s+/g, "");
+  if (!normalized) return null;
+  for (const [code, meta] of Object.entries(SEASON_META) as [
+    "1" | "2" | "3",
+    (typeof SEASON_META)["1"],
+  ][]) {
+    if (meta.aliases.includes(normalized)) return code;
+  }
+  return null;
+}
+
+/**
+ * Normalizes friendly semester shorthands into canonical form:
  * - `2026秋` / `2026 秋` / `2026秋季` -> `2026-2027-1`
  * - `2027春` / `2027 春` / `2027春季` -> `2026-2027-2`
  * - `2027夏` / `2027 夏` / `2027夏季` -> `2026-2027-3`
+ * - `秋` / `秋季` / `秋学期` / `fall` -> `秋` (same for 春 / 夏)
  */
 export function normalizeSemesterInput(raw: string): string {
   const trimmed = raw.trim();
-  const zhMatch = trimmed.match(/^(\d{4})\s*([秋春夏])(?:季)?$/);
+  const seasonCode = parseSemesterSeason(trimmed);
+  if (seasonCode) {
+    return SEASON_META[seasonCode].value;
+  }
+  const zhMatch = trimmed.match(/^(\d{4})\s*([秋春夏])(?:季)?(?:学期)?$/);
   if (zhMatch) {
     const year = Number(zhMatch[1]);
     const season = zhMatch[2];
@@ -94,6 +152,7 @@ export function normalizeSemesterInput(raw: string): string {
 
 /**
  * Formats canonical semester codes into concise human-friendly labels:
+ * - `秋` / `春` / `夏` -> `秋学期` / `春学期` / `夏学期`
  * - `2026-2027-1` -> `2026 秋`
  * - `2026-2027-2` -> `2027 春`
  * - `2026-2027-3` -> `2027 夏`
@@ -101,6 +160,10 @@ export function normalizeSemesterInput(raw: string): string {
  */
 export function formatSemesterDisplay(raw: string): string {
   const normalized = normalizeSemesterInput(raw);
+  const seasonCode = parseSemesterSeason(normalized);
+  if (seasonCode) {
+    return SEASON_META[seasonCode].displayLabel;
+  }
   const full = normalized.match(/^(\d{4})-(\d{4})-([123])$/);
   if (full) {
     const startYear = Number(full[1]);
@@ -133,6 +196,36 @@ export function validateFilterToken(
 
   if (kind === "sem") {
     const canonical = normalizeSemesterInput(trimmed);
+    const seasonCode = parseSemesterSeason(canonical);
+    if (seasonCode) {
+      const meta = SEASON_META[seasonCode];
+      const rawTooltip = `学期：${meta.secondaryLabel}`;
+      if (isDataLoaded) {
+        let matched = false;
+        for (const s of indexSets.semestersLower) {
+          if (s.endsWith(`-${seasonCode}`)) {
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          return {
+            valid: false,
+            canonicalValue: meta.value,
+            displayLabel: meta.displayLabel,
+            rawTooltip,
+            errorMessage: `未找到${meta.secondaryLabel}的开课记录`,
+          };
+        }
+      }
+      return {
+        valid: true,
+        canonicalValue: meta.value,
+        displayLabel: meta.displayLabel,
+        rawTooltip,
+      };
+    }
+
     const displayLabel = formatSemesterDisplay(canonical);
     const rawTooltip =
       displayLabel !== canonical
@@ -151,7 +244,7 @@ export function validateFilterToken(
           canonicalValue: canonical,
           displayLabel: canonical,
           rawTooltip,
-          errorMessage: `学期格式无效（应如 2026-2027-1 或 2026秋）`,
+          errorMessage: `学期格式无效（应如 2026-2027-1、2026秋 或 秋）`,
         };
       }
     }
@@ -167,14 +260,14 @@ export function validateFilterToken(
       };
     }
 
-    // Reject obviously malformed semester tokens (must contain digits)
+    // Reject obviously malformed semester tokens (must contain digits if not a season)
     if (!/\d/.test(canonical)) {
       return {
         valid: false,
         canonicalValue: canonical,
         displayLabel: canonical,
         rawTooltip,
-        errorMessage: `学期格式无效（应如 2026-2027-1 或 2026秋）`,
+        errorMessage: `学期格式无效（应如 2026-2027-1、2026秋 或 秋/春/夏）`,
       };
     }
 
@@ -296,6 +389,33 @@ export function buildCategoryStats(courses: Course[]): CategoryStat[] {
       }
       return b.count - a.count || a.name.localeCompare(b.name, "zh-CN");
     });
+}
+
+/**
+ * Dynamically aggregates generic season (`秋`/`春`/`夏`) course counts across all years.
+ */
+export function buildSeasonStats(courses: Course[]): SeasonStat[] {
+  const counts: Record<"1" | "2" | "3", number> = { "1": 0, "2": 0, "3": 0 };
+
+  for (const c of courses) {
+    const seen = new Set<"1" | "2" | "3">();
+    for (const sem of getCourseSemesters(c)) {
+      if (sem.endsWith("-1")) seen.add("1");
+      else if (sem.endsWith("-2")) seen.add("2");
+      else if (sem.endsWith("-3")) seen.add("3");
+    }
+    for (const code of seen) counts[code]++;
+  }
+
+  return (["1", "2", "3"] as const)
+    .filter((code) => counts[code] > 0)
+    .map((code) => ({
+      code,
+      value: SEASON_META[code].value,
+      displayLabel: SEASON_META[code].displayLabel,
+      secondaryLabel: SEASON_META[code].secondaryLabel,
+      count: counts[code],
+    }));
 }
 
 /**
@@ -572,6 +692,10 @@ export function matchesCourseSearch(
     const semsLower = semesters.map((s) => s.toLowerCase());
 
     const matchedAnySem = semesterTerms.some((term) => {
+      const seasonCode = parseSemesterSeason(term);
+      if (seasonCode) {
+        return semsLower.some((s) => s.endsWith(`-${seasonCode}`));
+      }
       const termLower = term.toLowerCase();
       if (indexSets.semestersLower.has(termLower)) {
         return semsLower.includes(termLower);
