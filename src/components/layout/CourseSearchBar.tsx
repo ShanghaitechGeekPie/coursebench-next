@@ -509,9 +509,9 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         ref={setContainerEl}
         sx={{ position: "relative", width: "100%", maxWidth: 672 }}
       >
-        {/* Material Design 2 Persistent Search Bar */}
+        {/* Material Design 2 Search Bar: flat & bordered at rest, elevates on focus */}
         <Paper
-          elevation={lifted ? 4 : 1}
+          elevation={lifted ? 4 : 0}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -519,22 +519,39 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
             px: 1.5,
             gap: 1,
             borderRadius: showPopper ? "8px 8px 0 0" : "8px",
+            border: "1px solid",
+            borderColor: lifted
+              ? isLight
+                ? "transparent"
+                : "rgba(255, 255, 255, 0.12)"
+              : isLight
+                ? "rgba(0, 0, 0, 0.16)"
+                : "rgba(255, 255, 255, 0.16)",
+            borderBottomColor: showPopper
+              ? "transparent"
+              : lifted
+                ? isLight
+                  ? "transparent"
+                  : "rgba(255, 255, 255, 0.12)"
+                : isLight
+                  ? "rgba(0, 0, 0, 0.16)"
+                  : "rgba(255, 255, 255, 0.16)",
             bgcolor: lifted
               ? "background.paper"
               : isLight
-                ? "#f1f3f4"
-                : "rgba(255, 255, 255, 0.08)",
+                ? "#ffffff"
+                : "rgba(255, 255, 255, 0.06)",
             transition: theme.transitions.create(
-              ["box-shadow", "background-color", "border-radius"],
-              { duration: theme.transitions.duration.shortest },
+              ["box-shadow", "background-color", "border-color", "border-radius"],
+              { duration: theme.transitions.duration.short },
             ),
-            "&:hover": {
-              bgcolor: lifted
-                ? "background.paper"
-                : isLight
-                  ? "#e8eaed"
-                  : "rgba(255, 255, 255, 0.12)",
-            },
+            "&:hover": lifted
+              ? undefined
+              : {
+                  borderColor: isLight
+                    ? "rgba(0, 0, 0, 0.36)"
+                    : "rgba(255, 255, 255, 0.32)",
+                },
           }}
         >
           <SearchIcon
@@ -642,6 +659,11 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
               borderRadius: "0 0 8px 8px",
               overflow: "hidden",
               bgcolor: "background.paper",
+              border: "1px solid",
+              borderTop: "none",
+              borderColor: isLight
+                ? "transparent"
+                : "rgba(255, 255, 255, 0.12)",
             }}
           >
             <Divider />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AppBar from "@mui/material/AppBar";
@@ -52,21 +52,7 @@ const navLinks = [
   { label: "关于我们", href: "/about" },
 ] as const;
 
-function ElevationScroll(props: {
-  children?: React.ReactElement<{ elevation?: number }>;
-}) {
-  const { children } = props;
-  const trigger = useScrollTrigger({
-    disableHysteresis: true,
-    threshold: 0,
-  });
-
-  return children
-    ? React.cloneElement(children, {
-      elevation: trigger ? 4 : 0,
-    })
-    : null;
-}
+const SCROLL_ELEVATION_DISTANCE = 36;
 
 function BackToTop(props: { ref: React.Ref<React.ReactElement> }) {
   const trigger = useScrollTrigger({
@@ -102,7 +88,40 @@ export default function Header() {
   const { isLogin, userProfile } = useAuth();
   const authDispatch = useAuthDispatch();
   const showSnackbar = useSnackbar();
-  const AppBarRef = useRef(null);
+  const AppBarRef = useRef<HTMLDivElement | null>(null);
+
+  // Smoothly interpolate AppBar elevation shadow over the first 36px of scroll
+  useEffect(() => {
+    const el = AppBarRef.current;
+    if (!el) return;
+
+    let rafId: number | null = null;
+    const applyScrollElevation = () => {
+      rafId = null;
+      const p = Math.min(
+        1,
+        Math.max(0, window.scrollY / SCROLL_ELEVATION_DISTANCE),
+      );
+      el.style.setProperty("--header-shadow-1", (0.2 * p).toFixed(4));
+      el.style.setProperty("--header-shadow-2", (0.14 * p).toFixed(4));
+      el.style.setProperty("--header-shadow-3", (0.12 * p).toFixed(4));
+      el.style.setProperty("--header-border-a", (0.08 * (1 - p)).toFixed(4));
+      el.style.setProperty("--header-dark-tint", (0.07 * p).toFixed(4));
+    };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(applyScrollElevation);
+      }
+    };
+
+    applyScrollElevation();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   // Menu state
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -130,14 +149,29 @@ export default function Header() {
 
   return (
     <>
-      <ElevationScroll>
-        <AppBar
-          position="sticky"
-          color="default"
-          enableColorOnDark
-          className="transition-all"
-          ref={AppBarRef}
-        >
+      <AppBar
+        position="sticky"
+        color="default"
+        elevation={0}
+        enableColorOnDark
+        ref={AppBarRef}
+        sx={{
+          boxShadow: (t) =>
+            t.palette.mode === "dark"
+              ? "inset 0 0 0 9999px rgba(255, 255, 255, var(--header-dark-tint, 0)), 0px 2px 4px -1px rgba(0, 0, 0, var(--header-shadow-1, 0)), 0px 4px 5px 0px rgba(0, 0, 0, var(--header-shadow-2, 0)), 0px 1px 10px 0px rgba(0, 0, 0, var(--header-shadow-3, 0))"
+              : "0px 2px 4px -1px rgba(0, 0, 0, var(--header-shadow-1, 0)), 0px 4px 5px 0px rgba(0, 0, 0, var(--header-shadow-2, 0)), 0px 1px 10px 0px rgba(0, 0, 0, var(--header-shadow-3, 0))",
+          borderBottom: "1px solid",
+          borderBottomColor: (t) =>
+            t.palette.mode === "dark"
+              ? "rgba(255, 255, 255, var(--header-border-a, 0.08))"
+              : "rgba(0, 0, 0, var(--header-border-a, 0.08))",
+          transition: (t) =>
+            t.transitions.create(["box-shadow", "border-color"], {
+              duration: 120,
+              easing: t.transitions.easing.easeOut,
+            }),
+        }}
+      >
           <Toolbar className="max-w-7xl w-full mx-auto">
             {/* Mobile menu button */}
             <Collapse in={isMobile} orientation="horizontal">
@@ -331,8 +365,7 @@ export default function Header() {
               <CourseSearchBar enabled={pathname === "/"} />
             </Box>
           </Collapse>
-        </AppBar>
-      </ElevationScroll>
+      </AppBar>
 
       {/* <BackToTop ref={AppBarRef} /> */}
 
