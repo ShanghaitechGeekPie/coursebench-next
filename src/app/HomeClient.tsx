@@ -26,7 +26,11 @@ import {
 } from "@/components/course";
 import { EmptyState } from "@/components/layout";
 import { averageScore } from "@/utils/parseScore";
-import { getCourseCategoryLabel, matchesCourseSearch } from "@/utils";
+import {
+  buildCourseSearchIndexSets,
+  getCourseCategoryLabel,
+  matchesCourseSearch,
+} from "@/utils";
 import type { ApiResponse, Course, SortKey, SortOrder } from "@/types";
 import { ENOUGH_DATA_THRESHOLD } from "@/constants/scores";
 import {
@@ -125,14 +129,10 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
 
   const courses = useMemo(() => data?.data ?? [], [data]);
 
-  const knownCategoriesLower = useMemo(() => {
-    const set = new Set<string>();
-    for (const c of courses) {
-      const cat = c.category?.trim();
-      if (cat) set.add(cat.toLowerCase());
-    }
-    return set;
-  }, [courses]);
+  const searchIndexSets = useMemo(
+    () => buildCourseSearchIndexSets(courses),
+    [courses],
+  );
 
   // Reset page to 1 when search input changes (skip initial mount)
   const prevSearchRef = useRef({ keys, isRegexp });
@@ -154,12 +154,12 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
 
     if (keys.trim()) {
       result = result.filter((c) =>
-        matchesCourseSearch(c, keys, isRegexp, knownCategoriesLower),
+        matchesCourseSearch(c, keys, isRegexp, searchIndexSets),
       );
     }
 
     return result;
-  }, [courses, selected, keys, isRegexp, knownCategoriesLower]);
+  }, [courses, selected, keys, isRegexp, searchIndexSets]);
 
   // Stage 2: Category filter + sort
   const filteredCourses = useMemo(() => {
@@ -235,7 +235,7 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
               />
             </CardContent>
 
-            <Divider variant="middle" />
+            <Divider />
 
             <Collapse in={collapsed} timeout="auto" unmountOnExit>
               <Box sx={{ borderBottom: 1, borderColor: "divider", px: 1 }}>

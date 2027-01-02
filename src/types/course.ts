@@ -118,6 +118,8 @@ export interface Course {
   category?: string | null;
   class_hour?: number | null;
   latest_semester?: string | null;
+  semesters?: string[];
+  teachers?: string[];
   code: string;
   institute: string;
   credit: number;

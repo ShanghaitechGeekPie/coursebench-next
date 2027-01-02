@@ -3,8 +3,7 @@
 import { useState, useMemo, useRef, useEffect } from "react";
 import useSWR from "swr";
 import Box from "@mui/material/Box";
-import TextField from "@mui/material/TextField";
-import InputAdornment from "@mui/material/InputAdornment";
+import InputBase from "@mui/material/InputBase";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import Popper from "@mui/material/Popper";
@@ -15,19 +14,24 @@ import Typography from "@mui/material/Typography";
 import Chip from "@mui/material/Chip";
 import Divider from "@mui/material/Divider";
 import ClickAwayListener from "@mui/material/ClickAwayListener";
+import { useTheme } from "@mui/material/styles";
 import SearchIcon from "@mui/icons-material/Search";
 import ClearIcon from "@mui/icons-material/Clear";
 import RegexIcon from "@mui/icons-material/DataObject";
 import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
-import TipsAndUpdatesOutlinedIcon from "@mui/icons-material/TipsAndUpdatesOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
 
 import { fetcher } from "@/lib/fetcher";
 import { useSearch, useSearchDispatch } from "@/contexts/SearchContext";
 import {
   buildCategoryStats,
-  formatCategoryToken,
+  buildSemesterStats,
+  buildTeacherStats,
+  formatPrefixedToken,
   getActiveSearchToken,
   replaceSearchToken,
+  type SearchPrefixKind,
 } from "@/utils";
 import type { ApiResponse, Course } from "@/types";
 
@@ -39,22 +43,45 @@ type SearchCandidate =
   | {
       kind: "prefix";
       key: string;
+      prefixKind: SearchPrefixKind;
       label: string;
       description: string;
+      examples: string[];
       insertText: string;
       appendSpace: boolean;
     }
   | {
-      kind: "category";
+      kind: "value";
       key: string;
+      prefixKind: SearchPrefixKind;
       name: string;
       count: number;
-      isUncategorized: boolean;
+      muted?: boolean;
       insertText: string;
       appendSpace: boolean;
     };
 
+const MAX_TEACHER_CANDIDATES = 30;
+
+function PrefixIcon({
+  kind,
+  muted,
+}: {
+  kind: SearchPrefixKind;
+  muted?: boolean;
+}) {
+  const sx = {
+    fontSize: 18,
+    color: muted ? "text.disabled" : "action.active",
+    flexShrink: 0,
+  };
+  if (kind === "sem") return <CalendarMonthOutlinedIcon sx={sx} />;
+  if (kind === "teacher") return <PersonOutlinedIcon sx={sx} />;
+  return <LocalOfferOutlinedIcon sx={sx} />;
+}
+
 export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
+  const theme = useTheme();
   const { keys, isRegexp } = useSearch();
   const searchDispatch = useSearchDispatch();
 
@@ -67,6 +94,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
+  const [focused, setFocused] = useState(false);
   const [open, setOpen] = useState(false);
   const [cursorPos, setCursorPos] = useState(0);
   const [manualActiveIndex, setManualActiveIndex] = useState<number | null>(
@@ -85,25 +113,58 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     return () => observer.disconnect();
   }, [containerEl]);
 
-  const categoryStats = useMemo(
-    () => buildCategoryStats(data?.data ?? []),
-    [data],
-  );
+  const courses = useMemo(() => data?.data ?? [], [data]);
+  const categoryStats = useMemo(() => buildCategoryStats(courses), [courses]);
+  const semesterStats = useMemo(() => buildSemesterStats(courses), [courses]);
+  const teacherStats = useMemo(() => buildTeacherStats(courses), [courses]);
+
+  const syntaxExamples = useMemo(() => {
+    const catExamples = categoryStats
+      .filter((s) => !s.isUncategorized)
+      .slice(0, 2)
+      .map((s) => formatPrefixedToken("cat", s.name));
+    const semExamples = semesterStats
+      .slice(0, 2)
+      .map((s) => formatPrefixedToken("sem", s.name));
+    const teacherExamples = teacherStats
+      .slice(0, 2)
+      .map((s) => formatPrefixedToken("teacher", s.name));
+
+    return {
+      cat: catExamples.length > 0 ? catExamples : ["cat:专业选修", "cat:专业必修"],
+      sem:
+        semExamples.length > 0
+          ? semExamples
+          : ["sem:2026-2027-1", "sem:2025-2026-2"],
+      teacher:
+        teacherExamples.length > 0
+          ? teacherExamples
+          : ["teacher:杨华", "teacher:廖树林"],
+    };
+  }, [categoryStats, semesterStats, teacherStats]);
 
   const activeToken = useMemo(
     () => getActiveSearchToken(keys, cursorPos),
     [keys, cursorPos],
   );
 
-  const { headerText, candidates } = useMemo(() => {
-    if (isRegexp || categoryStats.length === 0) {
-      return { headerText: "", candidates: [] as SearchCandidate[] };
+  const { mode, headerText, candidates } = useMemo((): {
+    mode: "none" | "prefix-value" | "guide" | "suggest";
+    headerText: string;
+    candidates: SearchCandidate[];
+  } => {
+    if (isRegexp) {
+      return {
+        mode: "none" as const,
+        headerText: "",
+        candidates: [] as SearchCandidate[],
+      };
     }
 
     const q = activeToken.query.trim().toLowerCase();
 
-    // Case 1: explicit `cat:` / `类:` prefix — list all matching raw categories
-    if (activeToken.isCategoryPrefix) {
+    // Case 1: explicit prefix (`cat:` / `sem:` / `teacher:`)
+    if (activeToken.prefixKind === "cat") {
       const matched = categoryStats
         .filter((s) => !q || s.name.toLowerCase().includes(q))
         .sort((a, b) => {
@@ -118,66 +179,154 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
           return b.count - a.count || a.name.localeCompare(b.name, "zh-CN");
         });
 
-      const items: SearchCandidate[] = matched.map((s) => ({
-        kind: "category",
-        key: `cat:${s.name}`,
-        name: s.name,
-        count: s.count,
-        isUncategorized: s.isUncategorized,
-        insertText: formatCategoryToken(s.name),
-        appendSpace: true,
-      }));
-
       return {
-        headerText: q
-          ? `参考类别匹配 (${matched.length})`
-          : `选择参考类别 (共 ${matched.length} 类，支持多个 cat: 为“或”关系)`,
-        candidates: items,
+        mode: "prefix-value" as const,
+        headerText: q ? `分类匹配 (${matched.length})` : `按分类筛选 (${matched.length})`,
+        candidates: matched.map((s) => ({
+          kind: "value" as const,
+          key: `cat:${s.name}`,
+          prefixKind: "cat" as const,
+          name: s.name,
+          count: s.count,
+          muted: s.isUncategorized,
+          insertText: formatPrefixedToken("cat", s.name),
+          appendSpace: true,
+        })),
       };
     }
 
-    // Case 2: empty active token (empty input or right after a space)
-    if (!q) {
-      const topCategories = categoryStats
-        .filter((s) => !s.isUncategorized)
-        .slice(0, 8);
+    if (activeToken.prefixKind === "sem") {
+      const matched = semesterStats.filter(
+        (s) => !q || s.name.toLowerCase().includes(q),
+      );
 
-      const items: SearchCandidate[] = [
+      return {
+        mode: "prefix-value" as const,
+        headerText: q
+          ? `学期匹配 (${matched.length})`
+          : `按开课学期筛选 (${matched.length})`,
+        candidates: matched.map((s) => ({
+          kind: "value" as const,
+          key: `sem:${s.name}`,
+          prefixKind: "sem" as const,
+          name: s.name,
+          count: s.count,
+          insertText: formatPrefixedToken("sem", s.name),
+          appendSpace: true,
+        })),
+      };
+    }
+
+    if (activeToken.prefixKind === "teacher") {
+      const matched = teacherStats
+        .filter((s) => !q || s.name.toLowerCase().includes(q))
+        .sort((a, b) => {
+          if (q) {
+            const aStarts = a.name.toLowerCase().startsWith(q);
+            const bStarts = b.name.toLowerCase().startsWith(q);
+            if (aStarts !== bStarts) return aStarts ? -1 : 1;
+          }
+          return b.count - a.count || a.name.localeCompare(b.name, "zh-CN");
+        });
+
+      const limited = matched.slice(0, MAX_TEACHER_CANDIDATES);
+
+      return {
+        mode: "prefix-value" as const,
+        headerText:
+          matched.length > MAX_TEACHER_CANDIDATES
+            ? `按授课老师筛选（显示前 ${MAX_TEACHER_CANDIDATES} / 共 ${matched.length} 位）`
+            : `按授课老师筛选 (${matched.length})`,
+        candidates: limited.map((s) => ({
+          kind: "value" as const,
+          key: `teacher:${s.name}`,
+          prefixKind: "teacher" as const,
+          name: s.name,
+          count: s.count,
+          insertText: formatPrefixedToken("teacher", s.name),
+          appendSpace: true,
+        })),
+      };
+    }
+
+    // Case 2: empty active token — show syntax guide with clickable examples
+    if (!q) {
+      const prefixGuide: SearchCandidate[] = [
         {
           kind: "prefix",
-          key: "prefix:cat:",
+          key: "guide:cat",
+          prefixKind: "cat",
           label: "cat:",
-          description: "按原始参考类别精准筛选（如 cat:专业选修）",
+          description: "按分类",
+          examples: syntaxExamples.cat,
           insertText: "cat:",
           appendSpace: false,
         },
-        ...topCategories.map((s) => ({
-          kind: "category" as const,
-          key: `cat:${s.name}`,
-          name: s.name,
-          count: s.count,
-          isUncategorized: s.isUncategorized,
-          insertText: formatCategoryToken(s.name),
-          appendSpace: true,
-        })),
+        {
+          kind: "prefix",
+          key: "guide:sem",
+          prefixKind: "sem",
+          label: "sem:",
+          description: "按开课学期",
+          examples: syntaxExamples.sem,
+          insertText: "sem:",
+          appendSpace: false,
+        },
+        {
+          kind: "prefix",
+          key: "guide:teacher",
+          prefixKind: "teacher",
+          label: "teacher:",
+          description: "按授课老师（可简写 tea:）",
+          examples: syntaxExamples.teacher,
+          insertText: "teacher:",
+          appendSpace: false,
+        },
       ];
 
       return {
-        headerText: "搜索语法与高频参考类别",
-        candidates: items,
+        mode: "guide" as const,
+        headerText: "筛选语法",
+        candidates: prefixGuide,
       };
     }
 
-    // Case 3: normal keyword — suggest `cat:` prefix or matching raw categories
+    // Case 3: normal keyword — suggest matching prefixes + categories/semesters/teachers
     const items: SearchCandidate[] = [];
 
     if ("cat:".startsWith(q) || "category:".startsWith(q)) {
       items.push({
         kind: "prefix",
-        key: "prefix:cat:",
+        key: "prefix:cat",
+        prefixKind: "cat",
         label: "cat:",
-        description: "按原始参考类别精准筛选（多个 cat: 为“或”关系）",
+        description: "按分类",
+        examples: syntaxExamples.cat.slice(0, 1),
         insertText: "cat:",
+        appendSpace: false,
+      });
+    }
+    if ("sem:".startsWith(q) || "semester:".startsWith(q)) {
+      items.push({
+        kind: "prefix",
+        key: "prefix:sem",
+        prefixKind: "sem",
+        label: "sem:",
+        description: "按开课学期",
+        examples: syntaxExamples.sem.slice(0, 1),
+        insertText: "sem:",
+        appendSpace: false,
+      });
+    }
+    if ("teacher:".startsWith(q) || "tea:".startsWith(q)) {
+      items.push({
+        kind: "prefix",
+        key: "prefix:teacher",
+        prefixKind: "teacher",
+        label: "teacher:",
+        description: "按授课老师",
+        examples: syntaxExamples.teacher.slice(0, 1),
+        insertText: "teacher:",
         appendSpace: false,
       });
     }
@@ -193,58 +342,104 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         }
         return b.count - a.count;
       })
-      .slice(0, 8);
+      .slice(0, 4);
 
     for (const s of matchedCats) {
       items.push({
-        kind: "category",
+        kind: "value",
         key: `cat:${s.name}`,
+        prefixKind: "cat",
         name: s.name,
         count: s.count,
-        isUncategorized: s.isUncategorized,
-        insertText: formatCategoryToken(s.name),
+        muted: s.isUncategorized,
+        insertText: formatPrefixedToken("cat", s.name),
+        appendSpace: true,
+      });
+    }
+
+    const matchedSems = semesterStats
+      .filter((s) => s.name.toLowerCase().includes(q))
+      .slice(0, 3);
+
+    for (const s of matchedSems) {
+      items.push({
+        kind: "value",
+        key: `sem:${s.name}`,
+        prefixKind: "sem",
+        name: s.name,
+        count: s.count,
+        insertText: formatPrefixedToken("sem", s.name),
+        appendSpace: true,
+      });
+    }
+
+    const matchedTeachers = teacherStats
+      .filter((s) => s.name.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const aStarts = a.name.toLowerCase().startsWith(q);
+        const bStarts = b.name.toLowerCase().startsWith(q);
+        if (aStarts !== bStarts) return aStarts ? -1 : 1;
+        return b.count - a.count;
+      })
+      .slice(0, 4);
+
+    for (const s of matchedTeachers) {
+      items.push({
+        kind: "value",
+        key: `teacher:${s.name}`,
+        prefixKind: "teacher",
+        name: s.name,
+        count: s.count,
+        insertText: formatPrefixedToken("teacher", s.name),
         appendSpace: true,
       });
     }
 
     return {
-      headerText: "按参考类别精准筛选",
+      mode: "suggest" as const,
+      headerText: "快速筛选建议",
       candidates: items,
     };
-  }, [isRegexp, categoryStats, activeToken]);
+  }, [
+    isRegexp,
+    activeToken,
+    categoryStats,
+    semesterStats,
+    teacherStats,
+    syntaxExamples,
+  ]);
 
   const showPopper =
     enabled &&
     open &&
     !isRegexp &&
     Boolean(containerEl) &&
-    (candidates.length > 0 || activeToken.isCategoryPrefix);
+    (candidates.length > 0 || activeToken.prefixKind !== null);
 
   const effectiveActiveIndex =
     manualActiveIndex !== null && manualActiveIndex < candidates.length
       ? manualActiveIndex
-      : activeToken.isCategoryPrefix && candidates.length > 0
+      : activeToken.prefixKind !== null && candidates.length > 0
         ? 0
         : -1;
 
-  const applyCandidate = (item: SearchCandidate) => {
+  const insertTokenText = (
+    insertText: string,
+    appendSpace: boolean,
+    keepOpen: boolean,
+  ) => {
     const { nextValue, nextCursor } = replaceSearchToken(
       keys,
       activeToken.start,
       activeToken.end,
-      item.insertText,
-      item.appendSpace,
+      insertText,
+      appendSpace,
     );
 
     searchDispatch({ type: "SET_KEYS", payload: nextValue });
     setCursorPos(nextCursor);
     setManualActiveIndex(null);
-
-    if (item.kind === "prefix") {
-      setOpen(true);
-    } else {
-      setOpen(false);
-    }
+    setOpen(keepOpen);
 
     requestAnimationFrame(() => {
       const el = inputRef.current;
@@ -253,6 +448,10 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         el.setSelectionRange(nextCursor, nextCursor);
       }
     });
+  };
+
+  const applyCandidate = (item: SearchCandidate) => {
+    insertTokenText(item.insertText, item.appendSpace, item.kind === "prefix");
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -295,9 +494,13 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     setCursorPos(el.selectionStart ?? el.value.length);
   };
 
+  const isLight = theme.palette.mode === "light";
+  const lifted = focused || showPopper;
+
   return (
     <ClickAwayListener
       onClickAway={() => {
+        setFocused(false);
         setOpen(false);
         setManualActiveIndex(null);
       }}
@@ -306,88 +509,124 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         ref={setContainerEl}
         sx={{ position: "relative", width: "100%", maxWidth: 672 }}
       >
-        <TextField
-          inputRef={inputRef}
-          fullWidth
-          size="small"
-          placeholder={
-            isRegexp
-              ? "输入正则表达式"
-              : "搜索课程名 / 课号 / 类别，输入 cat: 按参考类别筛选"
-          }
-          value={keys}
-          onFocus={(e) => {
-            setOpen(true);
-            syncCursor(e.target as HTMLInputElement);
-          }}
-          onClick={(e) => {
-            setOpen(true);
-            syncCursor(e.target as HTMLInputElement);
-          }}
-          onKeyUp={(e) => {
-            if (
-              e.key !== "ArrowDown" &&
-              e.key !== "ArrowUp" &&
-              e.key !== "Enter" &&
-              e.key !== "Escape"
-            ) {
-              syncCursor(e.target as HTMLInputElement);
-            }
-          }}
-          onKeyDown={handleKeyDown}
-          onChange={(e) => {
-            const val = e.target.value;
-            searchDispatch({ type: "SET_KEYS", payload: val });
-            setCursorPos(e.target.selectionStart ?? val.length);
-            setManualActiveIndex(null);
-            setOpen(true);
-          }}
-          slotProps={{
-            input: {
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-              endAdornment: (
-                <InputAdornment position="end">
-                  {keys.length > 0 && (
-                    <Tooltip title="清空搜索">
-                      <IconButton
-                        size="small"
-                        onClick={() => {
-                          searchDispatch({ type: "SET_KEYS", payload: "" });
-                          setCursorPos(0);
-                          setManualActiveIndex(null);
-                          inputRef.current?.focus();
-                        }}
-                        aria-label="清空搜索"
-                      >
-                        <ClearIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  <Tooltip
-                    title={isRegexp ? "正则表达式已开启" : "开启正则搜索"}
-                  >
-                    <IconButton
-                      size="small"
-                      onClick={() => {
-                        searchDispatch({ type: "TOGGLE_REGEXP" });
-                        setManualActiveIndex(null);
-                      }}
-                      color={isRegexp ? "primary" : "default"}
-                      aria-label={isRegexp ? "关闭正则搜索" : "开启正则搜索"}
-                    >
-                      <RegexIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                </InputAdornment>
-              ),
+        {/* Material Design 2 Persistent Search Bar */}
+        <Paper
+          elevation={lifted ? 4 : 1}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            height: 44,
+            px: 1.5,
+            gap: 1,
+            borderRadius: showPopper ? "8px 8px 0 0" : "8px",
+            bgcolor: lifted
+              ? "background.paper"
+              : isLight
+                ? "#f1f3f4"
+                : "rgba(255, 255, 255, 0.08)",
+            transition: theme.transitions.create(
+              ["box-shadow", "background-color", "border-radius"],
+              { duration: theme.transitions.duration.shortest },
+            ),
+            "&:hover": {
+              bgcolor: lifted
+                ? "background.paper"
+                : isLight
+                  ? "#e8eaed"
+                  : "rgba(255, 255, 255, 0.12)",
             },
           }}
-        />
+        >
+          <SearchIcon
+            sx={{
+              fontSize: 20,
+              color: lifted ? "primary.main" : "action.active",
+              transition: theme.transitions.create("color", {
+                duration: theme.transitions.duration.shortest,
+              }),
+              flexShrink: 0,
+            }}
+          />
 
+          <InputBase
+            inputRef={inputRef}
+            fullWidth
+            value={keys}
+            placeholder={
+              isRegexp
+                ? "输入正则表达式"
+                : "搜索课程，支持 cat: / sem: / teacher:"
+            }
+            inputProps={{ "aria-label": "搜索课程" }}
+            sx={{
+              fontSize: "0.95rem",
+              lineHeight: 1.4,
+            }}
+            onFocus={(e) => {
+              setFocused(true);
+              setOpen(true);
+              syncCursor(e.target as HTMLInputElement);
+            }}
+            onClick={(e) => {
+              setFocused(true);
+              setOpen(true);
+              syncCursor(e.target as HTMLInputElement);
+            }}
+            onKeyUp={(e) => {
+              if (
+                e.key !== "ArrowDown" &&
+                e.key !== "ArrowUp" &&
+                e.key !== "Enter" &&
+                e.key !== "Escape"
+              ) {
+                syncCursor(e.target as HTMLInputElement);
+              }
+            }}
+            onKeyDown={handleKeyDown}
+            onChange={(e) => {
+              const val = e.target.value;
+              searchDispatch({ type: "SET_KEYS", payload: val });
+              setCursorPos(e.target.selectionStart ?? val.length);
+              setManualActiveIndex(null);
+              setOpen(true);
+            }}
+          />
+
+          {keys.length > 0 && (
+            <Tooltip title="清空">
+              <IconButton
+                size="small"
+                onClick={() => {
+                  searchDispatch({ type: "SET_KEYS", payload: "" });
+                  setCursorPos(0);
+                  setManualActiveIndex(null);
+                  inputRef.current?.focus();
+                }}
+                aria-label="清空搜索"
+              >
+                <ClearIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+
+          <Divider orientation="vertical" flexItem sx={{ my: 1 }} />
+
+          <Tooltip title={isRegexp ? "正则搜索已开启" : "开启正则搜索"}>
+            <IconButton
+              size="small"
+              onClick={() => {
+                searchDispatch({ type: "TOGGLE_REGEXP" });
+                setManualActiveIndex(null);
+              }}
+              color={isRegexp ? "primary" : "default"}
+              aria-label={isRegexp ? "关闭正则搜索" : "开启正则搜索"}
+            >
+              <RegexIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Paper>
+
+        {/* Seamless MD2 Elevated Suggestion Sheet */}
         <Popper
           open={showPopper}
           anchorEl={containerEl}
@@ -398,27 +637,34 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
           }}
         >
           <Paper
-            elevation={6}
+            elevation={4}
             sx={{
-              mt: 0.75,
+              borderRadius: "0 0 8px 8px",
               overflow: "hidden",
-              border: 1,
-              borderColor: "divider",
-              borderRadius: 1.5,
+              bgcolor: "background.paper",
             }}
           >
+            <Divider />
+
             <Box
               sx={{
-                px: 1.5,
-                py: 0.75,
-                bgcolor: "action.hover",
+                px: 2,
+                pt: 1,
+                pb: 0.5,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 1,
               }}
             >
-              <Typography variant="caption" color="text.secondary">
+              <Typography
+                variant="caption"
+                sx={{
+                  color: "text.secondary",
+                  fontWeight: 500,
+                  letterSpacing: 0.3,
+                }}
+              >
                 {headerText}
               </Typography>
               <Typography
@@ -433,14 +679,14 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
             {candidates.length === 0 ? (
               <Box sx={{ px: 2, py: 2 }}>
                 <Typography variant="body2" color="text.secondary">
-                  未找到包含 “{activeToken.query}” 的参考类别
+                  未找到包含 “{activeToken.query}” 的匹配项
                 </Typography>
               </Box>
             ) : (
               <List
                 dense
                 disablePadding
-                sx={{ maxHeight: 300, overflowY: "auto" }}
+                sx={{ maxHeight: 300, overflowY: "auto", pb: 0.5 }}
               >
                 {candidates.map((item, idx) => {
                   const selected = idx === effectiveActiveIndex;
@@ -454,12 +700,12 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                       }}
                       onMouseEnter={() => setManualActiveIndex(idx)}
                       sx={{
-                        px: 1.5,
-                        py: 0.75,
+                        px: 2,
+                        py: 0.85,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "space-between",
-                        gap: 1,
+                        gap: 1.5,
                       }}
                     >
                       {item.kind === "prefix" ? (
@@ -467,32 +713,68 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                           sx={{
                             display: "flex",
                             alignItems: "center",
+                            justifyContent: "space-between",
+                            flexWrap: "wrap",
                             gap: 1,
-                            minWidth: 0,
+                            width: "100%",
                           }}
                         >
-                          <TipsAndUpdatesOutlinedIcon
-                            fontSize="small"
-                            color="primary"
-                          />
-                          <Chip
-                            label={item.label}
-                            size="small"
-                            color="primary"
-                            variant="outlined"
+                          <Box
                             sx={{
-                              height: 20,
-                              fontFamily: "monospace",
-                              fontSize: "0.75rem",
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1.25,
+                              minWidth: 0,
                             }}
-                          />
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            noWrap
                           >
-                            {item.description}
-                          </Typography>
+                            <PrefixIcon kind={item.prefixKind} />
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                fontFamily: "monospace",
+                                fontWeight: 600,
+                                color: "primary.main",
+                              }}
+                            >
+                              {item.label}
+                            </Typography>
+                            <Typography
+                              variant="body2"
+                              color="text.secondary"
+                              noWrap
+                            >
+                              {item.description}
+                            </Typography>
+                          </Box>
+
+                          <Box
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 0.5,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {item.examples.map((ex) => (
+                              <Chip
+                                key={ex}
+                                label={ex}
+                                size="small"
+                                variant="outlined"
+                                onMouseDown={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  insertTokenText(ex, true, false);
+                                }}
+                                sx={{
+                                  height: 22,
+                                  fontFamily: "monospace",
+                                  fontSize: "0.72rem",
+                                  cursor: "pointer",
+                                }}
+                              />
+                            ))}
+                          </Box>
                         </Box>
                       ) : (
                         <>
@@ -500,34 +782,29 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                             sx={{
                               display: "flex",
                               alignItems: "center",
-                              gap: 1,
+                              gap: 1.25,
                               minWidth: 0,
                             }}
                           >
-                            <LocalOfferOutlinedIcon
-                              sx={{
-                                fontSize: 16,
-                                color: item.isUncategorized
-                                  ? "text.disabled"
-                                  : "text.secondary",
-                                flexShrink: 0,
-                              }}
+                            <PrefixIcon
+                              kind={item.prefixKind}
+                              muted={item.muted}
                             />
                             <Typography
-                              variant="caption"
+                              variant="body2"
                               sx={{
                                 fontFamily: "monospace",
                                 color: "primary.main",
                                 flexShrink: 0,
                               }}
                             >
-                              cat:
+                              {item.prefixKind}:
                             </Typography>
                             <Typography
                               variant="body2"
                               noWrap
                               sx={{
-                                color: item.isUncategorized
+                                color: item.muted
                                   ? "text.secondary"
                                   : "text.primary",
                               }}
@@ -550,12 +827,48 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
               </List>
             )}
 
-            <Divider />
-            <Box sx={{ px: 1.5, py: 0.5, bgcolor: "background.default" }}>
-              <Typography variant="caption" color="text.disabled">
-                参考类别来自教务课程库原始字段，具体归属以本专业培养方案为准
-              </Typography>
-            </Box>
+            {mode === "guide" && (
+              <>
+                <Divider />
+                <Box
+                  sx={{
+                    px: 2,
+                    py: 0.75,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <Typography variant="caption" color="text.secondary">
+                    组合示例：
+                  </Typography>
+                  {[
+                    `CS ${syntaxExamples.sem[0]}`,
+                    `${syntaxExamples.cat[0]} ${syntaxExamples.sem[0]}`,
+                  ].map((combo) => (
+                    <Chip
+                      key={combo}
+                      label={combo}
+                      size="small"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        searchDispatch({ type: "SET_KEYS", payload: `${combo} ` });
+                        setCursorPos(combo.length + 1);
+                        setOpen(false);
+                        requestAnimationFrame(() => inputRef.current?.focus());
+                      }}
+                      sx={{
+                        height: 22,
+                        fontFamily: "monospace",
+                        fontSize: "0.72rem",
+                        cursor: "pointer",
+                      }}
+                    />
+                  ))}
+                </Box>
+              </>
+            )}
           </Paper>
         </Popper>
       </Box>

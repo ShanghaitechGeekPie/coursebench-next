@@ -4,9 +4,7 @@ import { useMemo } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import CheckIcon from "@mui/icons-material/Check";
 
 import { buildCategoryStats } from "@/utils";
@@ -63,33 +61,23 @@ export default function CategoryFilter({
 
   return (
     <Box>
-      <Box
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          mb: 1,
-          gap: 1,
-        }}
-      >
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+      {selected.length > 0 && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            mb: 1,
+          }}
+        >
           <Typography variant="caption" color="text.secondary">
-            {selected.length > 0
-              ? `已选 ${selected.length} 项（多选为“或”）`
-              : "未选即全部，点选筛选"}
+            已选 {selected.length} 项
           </Typography>
-          <Tooltip title="原始参考类别来自教务课程库，不同专业培养方案中的必/选修归属可能不同">
-            <InfoOutlinedIcon
-              sx={{ fontSize: 15, color: "text.disabled", cursor: "help" }}
-            />
-          </Tooltip>
-        </Box>
-        {selected.length > 0 && (
           <Button size="small" onClick={onClear} sx={{ minWidth: 0, px: 1 }}>
             清空
           </Button>
-        )}
-      </Box>
+        </Box>
+      )}
 
       {categoryItems.length === 0 ? (
         <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
