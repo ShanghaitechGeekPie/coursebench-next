@@ -92,20 +92,26 @@ function PrefixIcon({
   muted,
   size = 18,
   color,
+  className,
 }: {
   kind: SearchPrefixKind;
   muted?: boolean;
   size?: number;
   color?: string;
+  className?: string;
 }) {
   const sx = {
     fontSize: size,
     color: color ?? (muted ? "text.disabled" : "action.active"),
     flexShrink: 0,
   };
-  if (kind === "sem") return <CalendarMonthOutlinedIcon sx={sx} />;
-  if (kind === "teacher") return <PersonOutlinedIcon sx={sx} />;
-  return <LocalOfferOutlinedIcon sx={sx} />;
+  if (kind === "sem") {
+    return <CalendarMonthOutlinedIcon className={className} sx={sx} />;
+  }
+  if (kind === "teacher") {
+    return <PersonOutlinedIcon className={className} sx={sx} />;
+  }
+  return <LocalOfferOutlinedIcon className={className} sx={sx} />;
 }
 
 export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
@@ -554,21 +560,24 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     focusInputAt(draftText.length);
   };
 
-  const handleEditChip = (index: number) => {
+  const handleEditChip = (index: number, prepend = false) => {
     const target = committedTokens[index];
     if (!target) return;
     const nextTokens = committedTokens.filter((_, i) => i !== index);
     const editableText = formatPrefixedToken(target.kind, target.value);
     const trimmedDraft = draftText.trim();
     const nextDraft = trimmedDraft
-      ? `${trimmedDraft} ${editableText}`
+      ? prepend
+        ? `${editableText} ${trimmedDraft}`
+        : `${trimmedDraft} ${editableText}`
       : editableText;
+    const nextCursor = prepend ? editableText.length : nextDraft.length;
     commitState(nextTokens, nextDraft);
-    setCursorPos(nextDraft.length);
+    setCursorPos(nextCursor);
     setFocused(true);
     setOpen(true);
     setManualActiveIndex(null);
-    focusInputAt(nextDraft.length);
+    focusInputAt(nextCursor);
   };
 
   const promoteDraftTokens = (text: string, commitTrailing: boolean) => {
@@ -592,7 +601,12 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
     }
 
     if (!isComposingRef.current) {
-      const { extracted, remainingDraft } = extractPrefixTokens(val, false);
+      const effectivePos = selStart ?? val.length;
+      const { extracted, remainingDraft } = extractPrefixTokens(
+        val,
+        false,
+        effectivePos,
+      );
       if (extracted.length > 0) {
         const nextTokens = mergeUniqueTokens(committedTokens, extracted);
         commitState(nextTokens, remainingDraft);
@@ -613,7 +627,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (isRegexp) return;
 
-    // Backspace at position 0 removes the last committed chip (SMS address bar UX)
+    // First Backspace at position 0 unpacks the last badge into editable text
     if (e.key === "Backspace" && committedTokens.length > 0) {
       const el = e.currentTarget;
       if (
@@ -622,7 +636,7 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
         !isComposingRef.current
       ) {
         e.preventDefault();
-        handleRemoveChip(committedTokens.length - 1);
+        handleEditChip(committedTokens.length - 1, true);
         return;
       }
     }
@@ -814,6 +828,17 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                         borderRadius: "6px",
                         fontSize: "0.8rem",
                         maxWidth: "100%",
+                        "& .MuiChip-icon": {
+                          ml: "7px",
+                          mr: "-2px",
+                        },
+                        "& .MuiChip-label": {
+                          px: "7px",
+                        },
+                        "& .MuiChip-deleteIcon": {
+                          mr: "4px",
+                          ml: "-2px",
+                        },
                         ...(validation.valid
                           ? {
                               bgcolor: isLight
@@ -823,6 +848,8 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
                                 ? theme.palette.primary.dark
                                 : theme.palette.primary.light,
                               "& .MuiChip-deleteIcon": {
+                                mr: "4px",
+                                ml: "-2px",
                                 color: isLight
                                   ? "rgba(21, 101, 192, 0.55)"
                                   : "rgba(144, 202, 249, 0.65)",

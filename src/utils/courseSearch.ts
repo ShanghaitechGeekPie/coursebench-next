@@ -438,12 +438,15 @@ function matchPrefix(
 /**
  * Extracts completed prefix tokens from a draft input string into structured
  * chips while preserving remaining plain text.
- * - When `commitTrailing` is false: only tokens followed by whitespace are promoted.
+ * - When `commitTrailing` is false: only tokens followed by whitespace AND
+ *   strictly before `cursorPos` (when provided) are promoted, so editing a
+ *   token in front of other text does not prematurely re-badge it.
  * - When `commitTrailing` is true: all non-empty prefix tokens (including at end) are promoted.
  */
 export function extractPrefixTokens(
   input: string,
   commitTrailing: boolean,
+  cursorPos?: number,
 ): { extracted: CommittedSearchToken[]; remainingDraft: string } {
   const tokens = scanTokens(input);
   const extracted: CommittedSearchToken[] = [];
@@ -452,10 +455,12 @@ export function extractPrefixTokens(
   for (const tok of tokens) {
     const matched = matchPrefix(tok.raw);
     const hasTrailingSpace = tok.end < input.length && /\s/.test(input[tok.end]);
+    const cursorMovedPastToken =
+      cursorPos === undefined || cursorPos > tok.end;
     const shouldPromote =
       matched !== null &&
       !tok.hasUnclosedQuote &&
-      (commitTrailing || hasTrailingSpace);
+      (commitTrailing || (hasTrailingSpace && cursorMovedPastToken));
 
     if (shouldPromote) {
       const val = stripQuotes(matched.rest);
