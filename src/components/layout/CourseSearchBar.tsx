@@ -746,6 +746,8 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
               : isLight
                 ? "#ffffff"
                 : "rgba(255, 255, 255, 0.06)",
+            // Clip bottom shadow when suggestion sheet is attached so no shadow bleeds into the seam
+            clipPath: showPopper ? "inset(-24px -24px 0px -24px)" : undefined,
             transition: theme.transitions.create(
               ["box-shadow", "background-color", "border-color", "border-radius"],
               { duration: theme.transitions.duration.short },
@@ -1000,6 +1002,8 @@ export default function CourseSearchBar({ enabled }: CourseSearchBarProps) {
               borderColor: isLight
                 ? "transparent"
                 : "rgba(255, 255, 255, 0.12)",
+              // Clip top shadow so the sheet merges seamlessly with the lifted search bar
+              clipPath: "inset(0px -24px -24px -24px)",
             }}
           >
             <Divider />

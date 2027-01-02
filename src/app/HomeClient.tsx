@@ -7,7 +7,6 @@ import Typography from "@mui/material/Typography";
 import Pagination from "@mui/material/Pagination";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Chip from "@mui/material/Chip";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import useSWR from "swr";
@@ -267,7 +266,7 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
                 </Tabs>
               </Box>
 
-              <CardContent sx={{ pt: 1.5 }}>
+              <CardContent sx={{ pt: 1.5, pb: 1.5, "&:last-child": { pb: 1.5 } }}>
                 {filterTab === "institute" ? (
                   <InstituteFilter
                     courses={courses}
@@ -290,19 +289,35 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
               </CardContent>
             </Collapse>
 
-            <CardActions sx={{ mx: 1 }}>
+            <CardActions sx={{ px: 2, py: 0.75, gap: 0.5 }}>
               <Typography
                 variant="caption"
                 color="text.secondary"
-                sx={{ display: "block", width: "100%" }}
+                noWrap
+                sx={{ flex: 1, minWidth: 0 }}
               >
-                共 {filteredCourses.length} 门课程
+                {filteredCourses.length !== courses.length
+                  ? `共 ${filteredCourses.length}/${courses.length} 门课程`
+                  : `共 ${courses.length} 门课程`}
               </Typography>
+              {hasActiveSidebarFilters && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    dispatch({ type: "SET_SELECTED", payload: instituteNames });
+                    dispatch({ type: "CLEAR_CATEGORIES" });
+                  }}
+                  sx={{ minWidth: 0, px: 0.75, fontSize: "0.75rem", flexShrink: 0 }}
+                >
+                  重置筛选
+                </Button>
+              )}
               <ExpandMore
                 expand={collapsed}
                 onClick={() => setCollapsed((prev) => !prev)}
                 aria-expanded={collapsed}
                 aria-label="展开或收起筛选"
+                sx={{ ml: 0 }}
               >
                 <ExpandMoreSharp />
               </ExpandMore>
@@ -312,50 +327,6 @@ export default function HomeClient({ initialCourses }: HomeClientProps) {
 
         {/* Main content */}
         <Grid size={{ xs: 12, md: 9 }}>
-          {hasActiveSidebarFilters && (
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 0.75,
-                mb: 2,
-              }}
-            >
-              {isInstituteFiltered && (
-                <Chip
-                  size="small"
-                  label={`学院: 已选 ${selected.length}/${instituteNames.length}`}
-                  onDelete={() =>
-                    dispatch({ type: "SET_SELECTED", payload: instituteNames })
-                  }
-                />
-              )}
-              {selectedCategories.map((cat) => (
-                <Chip
-                  key={cat}
-                  size="small"
-                  color="primary"
-                  variant="outlined"
-                  label={`分类: ${cat}`}
-                  onDelete={() =>
-                    dispatch({ type: "TOGGLE_CATEGORY", payload: cat })
-                  }
-                />
-              ))}
-              <Button
-                size="small"
-                onClick={() => {
-                  dispatch({ type: "SET_SELECTED", payload: instituteNames });
-                  dispatch({ type: "CLEAR_CATEGORIES" });
-                }}
-                sx={{ ml: 0.5 }}
-              >
-                重置筛选
-              </Button>
-            </Box>
-          )}
-
           {pagedCourses.length === 0 ? (
             <EmptyState message="没有找到匹配的课程" />
           ) : (

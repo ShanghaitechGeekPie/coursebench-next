@@ -6,6 +6,7 @@ import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 import CheckIcon from "@mui/icons-material/Check";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 
 import { buildCategoryStats } from "@/utils";
 import type { Course } from "@/types";
@@ -88,9 +89,9 @@ export default function CategoryFilter({
           sx={{
             display: "flex",
             flexWrap: "wrap",
+            alignContent: "flex-start",
             gap: 0.75,
-            maxHeight: { xs: 260, md: "min(380px, calc(100vh - 430px))" },
-            minHeight: 120,
+            maxHeight: { xs: 260, md: "min(360px, calc(100vh - 450px))" },
             overflowY: "auto",
             pr: 0.5,
           }}
@@ -115,6 +116,21 @@ export default function CategoryFilter({
           })}
         </Box>
       )}
+
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "flex-start",
+          gap: 0.5,
+          mt: 1.5,
+          color: "text.secondary",
+        }}
+      >
+        <InfoOutlinedIcon sx={{ fontSize: 14, mt: "2px", flexShrink: 0 }} />
+        <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.4 }}>
+          分类按照教务课程库原始分类，具体归属以本专业培养方案为准
+        </Typography>
+      </Box>
     </Box>
   );
 }
